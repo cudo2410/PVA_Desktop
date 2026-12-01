@@ -4,9 +4,14 @@ import { CharacterStage } from './components/CharacterStage'
 import { HistoryDrawer } from './components/HistoryDrawer'
 import './components/HistoryDrawer.css'
 import { TasksDrawer } from './components/TasksDrawer'
+import { SettingsDrawer } from './components/SettingsDrawer'
+import { ConfirmModal } from './components/ConfirmModal'
 import { ReminderToast } from './components/ReminderToast'
 import { useTasks } from './hooks/useTasks'
 import { useReminders } from './hooks/useReminders'
+import { useSettings } from './hooks/useSettings'
+import { useProfile } from './hooks/useProfile'
+import { useAllowlist } from './hooks/useAllowlist'
 import { useAppState } from './stores/appStateStore'
 import { formatFigmaTimestamp, formatTimeHHmm } from './utils/dateFormat'
 import type { ChatHealthResponse } from '../../preload/types'
@@ -71,19 +76,24 @@ function App(): React.JSX.Element {
   const [healthStatus, setHealthStatus] = useState<
     'checking' | 'starting' | 'healthy' | 'unhealthy' | 'model_missing'
   >('checking')
-  const [persistenceEnabled, setPersistenceEnabled] = useState(true)
   const [isHistoryOpen, setIsHistoryOpen] = useState(false)
   const [isTasksOpen, setIsTasksOpen] = useState(false)
+  const [isSettingsOpen, setIsSettingsOpen] = useState(false)
   const [activeConversationId, setActiveConversationId] = useState<number | undefined>(undefined)
 
   const tasksState = useTasks()
   const remindersState = useReminders()
+  const settingsState = useSettings()
+  const profileState = useProfile()
+  const allowlistState = useAllowlist()
+  const persistenceEnabled = settingsState.settings.chatPersistence
 
   // Mở thẳng ngăn kéo Công việc & Nhắc nhở khi bấm "Xem nhắc nhở" từ cửa sổ nổi Desktop
   useEffect(() => {
     if (!window.api?.reminders?.onOpenDrawer) return
     const unsubscribe = window.api.reminders.onOpenDrawer(() => {
       setIsHistoryOpen(false)
+      setIsSettingsOpen(false)
       setIsTasksOpen(true)
     })
     return (): void => unsubscribe()
@@ -215,16 +225,10 @@ function App(): React.JSX.Element {
     }
   }, [])
 
-  // Khôi phục cấu hình persistence và lịch sử trò chuyện khi khởi động
+  // Khôi phục lịch sử trò chuyện khi khởi động
   useEffect(() => {
     const loadInitialData = async (): Promise<void> => {
       try {
-        if (window.api?.chat?.getPersistence) {
-          const pRes = await window.api.chat.getPersistence()
-          if (pRes?.success && typeof pRes.enabled === 'boolean') {
-            setPersistenceEnabled(pRes.enabled)
-          }
-        }
         if (window.api?.chat?.listConversations) {
           const listRes = await window.api.chat.listConversations()
           if (
@@ -261,9 +265,10 @@ function App(): React.JSX.Element {
 
   const handleTogglePersistence = async (): Promise<void> => {
     const nextVal = !persistenceEnabled
-    setPersistenceEnabled(nextVal)
     try {
-      if (window.api?.chat?.setPersistence) {
+      if (typeof window.api?.settings?.update === 'function') {
+        await settingsState.updateSettings({ chatPersistence: nextVal })
+      } else if (typeof window.api?.chat?.setPersistence === 'function') {
         await window.api.chat.setPersistence(nextVal)
       }
     } catch (err) {
@@ -449,6 +454,10 @@ function App(): React.JSX.Element {
         const res = await window.api.chat.health()
         applyHealthResult(res)
       } else {
+        setHealthStatus('healthy')
+        if (!isGeneratingRef.current) {
+          appStore.setIdle()
+        }
         scheduleNextCheck('healthy')
       }
     } catch {
@@ -465,10 +474,10 @@ function App(): React.JSX.Element {
     }
   }
 
-  // Recursive Scheduled Polling + IPC Event Push từ Main Process để tránh bị đứng ở 'starting'
+  // Kiểm tra tức thì ở 0ms khi mount + Recursive Scheduled Polling + IPC Event Push từ Main Process
   useEffect(() => {
     isMountedRef.current = true
-    scheduleNextCheck('checking')
+    void Promise.resolve().then(() => checkHealth(false))
 
     const unsubscribeModelStatus = window.api?.chat?.onModelStatus
       ? window.api.chat.onModelStatus((statusPayload) => {
@@ -838,29 +847,41 @@ function App(): React.JSX.Element {
 
   const headerSubtitle = getHeaderSubtitle()
 
-  return (
-    <div className={`chat-app split-layout ${isResizing ? 'is-resizing' : ''}`}>
-      {/* Cột trái (Chiếm phần còn lại của màn hình): Sân khấu Nhân vật Asada Sinon */}
-      <section className="character-stage-panel" aria-label="Sân khấu nhân vật Asada Sinon">
-        <CharacterStage status={appStatus} />
-      </section>
+  const isAvatarOff = settingsState.settings.avatarMode === 'off'
 
-      {/* Ranh giới thay đổi kích thước (Split Resizer Divider) */}
-      <div
-        className={`split-resizer ${isResizing ? 'is-dragging' : ''}`}
-        onMouseDown={handleResizeStart}
-        role="separator"
-        aria-orientation="vertical"
-        aria-label="Kéo để thay đổi kích thước ô chat"
-        title="Kéo sang trái/phải để thu phóng kích thước khung chat"
-      >
-        <div className="resizer-handle-line" />
-      </div>
+  return (
+    <div
+      className={`chat-app split-layout ${isResizing ? 'is-resizing' : ''} ${isAvatarOff ? 'is-avatar-off' : ''}`}
+    >
+      {/* Cột trái (Chiếm phần còn lại của màn hình): Sân khấu Nhân vật Asada Sinon */}
+      {!isAvatarOff && (
+        <>
+          <section className="character-stage-panel" aria-label="Sân khấu nhân vật Asada Sinon">
+            <CharacterStage status={appStatus} avatarMode={settingsState.settings.avatarMode} />
+          </section>
+
+          {/* Ranh giới thay đổi kích thước (Split Resizer Divider) */}
+          <div
+            className={`split-resizer ${isResizing ? 'is-dragging' : ''}`}
+            onMouseDown={handleResizeStart}
+            role="separator"
+            aria-orientation="vertical"
+            aria-label="Kéo để thay đổi kích thước ô chat"
+            title="Kéo sang trái/phải để thu phóng kích thước khung chat"
+          >
+            <div className="resizer-handle-line" />
+          </div>
+        </>
+      )}
 
       {/* Cột phải: Khung trò chuyện đầy đủ (Chiều rộng thu phóng theo % viewport) */}
       <section
         className="chat-panel"
-        style={{ width: `clamp(280px, ${chatWidthPct}vw, 70vw)`, flex: '0 0 auto' }}
+        style={
+          isAvatarOff
+            ? undefined
+            : { width: `clamp(280px, ${chatWidthPct}vw, 70vw)`, flex: '0 0 auto' }
+        }
         aria-label="Khu vực trò chuyện"
       >
         {/* Header (Đã tinh giản: Bỏ StatusBar trùng lặp, bỏ persistence pill trên header) */}
@@ -917,6 +938,7 @@ function App(): React.JSX.Element {
               className={`tasks-toggle-btn ${isTasksOpen ? 'is-open' : ''}`}
               onClick={() => {
                 setIsHistoryOpen(false)
+                setIsSettingsOpen(false)
                 setIsTasksOpen((prev) => !prev)
               }}
               title="Công việc & Nhắc nhở"
@@ -947,12 +969,14 @@ function App(): React.JSX.Element {
               )}
             </button>
 
-            {/* Nút Cài đặt (Settings) phong cách Apple */}
+            {/* Nút Cài đặt (Settings - FR-07) */}
             <button
               type="button"
-              className="settings-toggle-btn"
+              className={`settings-toggle-btn ${isSettingsOpen ? 'is-open' : ''}`}
               onClick={() => {
-                alert('Cài đặt hệ thống (Cấu hình Model Ollama, Giọng nói, Bộ nhớ SQLite...)')
+                setIsHistoryOpen(false)
+                setIsTasksOpen(false)
+                setIsSettingsOpen((prev) => !prev)
               }}
               title="Cài đặt hệ thống"
               aria-label="Cài đặt"
@@ -979,6 +1003,7 @@ function App(): React.JSX.Element {
               className={`history-drawer-toggle-btn ${isHistoryOpen ? 'is-open' : ''}`}
               onClick={() => {
                 setIsTasksOpen(false)
+                setIsSettingsOpen(false)
                 setIsHistoryOpen((prev) => !prev)
               }}
               title={isHistoryOpen ? 'Đóng lịch sử trò chuyện' : 'Mở lịch sử trò chuyện'}
@@ -1480,12 +1505,51 @@ function App(): React.JSX.Element {
         remindersState={remindersState}
       />
 
+      {/* Settings Drawer (FR-07 / FR-08 / FR-10) */}
+      <SettingsDrawer
+        isOpen={isSettingsOpen}
+        onClose={() => setIsSettingsOpen(false)}
+        settingsState={settingsState}
+        profileState={profileState}
+        allowlistState={allowlistState}
+      />
+
+      {/* Hộp thoại xác nhận mở ứng dụng/website lần đầu (UC-09) */}
+      <ConfirmModal
+        isOpen={Boolean(allowlistState.pendingConfirmation)}
+        title="Xác nhận mở lần đầu"
+        message={
+          allowlistState.pendingConfirmation
+            ? `Bạn có cho phép Sinon mở ${
+                allowlistState.pendingConfirmation.entry.kind === 'url' ? 'trang web' : 'ứng dụng'
+              } "${allowlistState.pendingConfirmation.entry.name}"?`
+            : ''
+        }
+        subMessage={
+          allowlistState.pendingConfirmation
+            ? `Đích thực tế: ${allowlistState.pendingConfirmation.entry.target}. Sau khi xác nhận, mục này sẽ được ghi nhớ cho các lần mở tiếp theo.`
+            : undefined
+        }
+        confirmText="Cho phép & Mở"
+        cancelText="Từ chối"
+        isDanger={false}
+        onConfirm={() => {
+          void allowlistState.confirmPendingOpen(true).then((res) => {
+            if (res && res.status === 'execution_failed') {
+              setError({ message: res.reason })
+            }
+          })
+        }}
+        onCancel={() => allowlistState.dismissPendingConfirmation()}
+      />
+
       {/* Thông báo nhắc nhở trong ứng dụng dạng xếp chồng (FR-05) */}
       <ReminderToast
         toasts={remindersState.toasts}
         onDismiss={remindersState.dismissToast}
         onOpenReminders={() => {
           setIsHistoryOpen(false)
+          setIsSettingsOpen(false)
           setIsTasksOpen(true)
         }}
       />

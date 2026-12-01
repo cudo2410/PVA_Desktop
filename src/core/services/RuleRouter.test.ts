@@ -242,4 +242,21 @@ describe('RuleRouter v1 (FR-16)', () => {
       expect(rMonthly.title).toBe('đóng tiền trọ')
     }
   })
+
+  it('trích xuất đúng URL HTTPS, tên ứng dụng và tránh nhận nhầm câu hỏi thông thường', async () => {
+    const rUrl = await router.route('mở https://github.com giúp tôi', fixedNow)
+    expect(rUrl.type).toBe('open_target')
+    if (rUrl.type === 'open_target') {
+      expect(rUrl.target).toBe('https://github.com')
+    }
+
+    const rApp = await router.route('khởi động ứng dụng Calculator', fixedNow)
+    expect(rApp.type).toBe('open_target')
+    if (rApp.type === 'open_target') {
+      expect(rApp.target).toBe('Calculator')
+    }
+
+    const rTrap = await router.route('mở tài khoản ngân hàng như thế nào?', fixedNow)
+    expect(rTrap.type).toBe('chat')
+  })
 })

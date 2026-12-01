@@ -3,11 +3,19 @@ import { ChatService, DEFAULT_SYSTEM_PROMPT } from './ChatService'
 import { RuleRouter } from './RuleRouter'
 import { TaskService } from './TaskService'
 import { ReminderService } from './ReminderService'
+import { ProfileService } from './ProfileService'
+import { PermissionGuard } from './PermissionGuard'
 import { InAppScheduler } from '../../adapters/scheduler/InAppScheduler'
 import type { Task, CreateTaskInput } from '../models/Task'
 import type { Reminder, CreateReminderInput } from '../models/Reminder'
+import type { ProfileItem, UpsertProfileItemInput } from '../models/ProfileItem'
+import type { AllowlistEntry } from '../models/Allowlist'
 import type { TaskRepository } from '../ports/TaskRepository'
 import type { ReminderRepository } from '../ports/ReminderRepository'
+import type { ProfileRepository } from '../ports/ProfileRepository'
+import type { AllowlistRepository } from '../ports/AllowlistRepository'
+import type { SettingsRepository } from '../ports/SettingsRepository'
+import type { TargetLauncher } from '../ports/TargetLauncher'
 import { ChatModel, ChatModelHealth, ChatModelOptions } from '../ports/ChatModel'
 import { Message } from '../models/ChatMessage'
 import {
@@ -420,5 +428,157 @@ describe('ChatService Domain Service', () => {
     expect(openRes.text).toContain('PermissionGuard')
 
     reminderService.dispose()
+  })
+
+  it('FR-08: nhúng hồ sơ cá nhân vào prompt dạng dữ liệu và loại bỏ ngay sau khi xóa hoặc xóa toàn bộ', async () => {
+    const model = new MockChatModel()
+    let nextId = 1
+    const items: ProfileItem[] = []
+    const fakeProfileRepo: ProfileRepository = {
+      async list(): Promise<ProfileItem[]> {
+        return [...items]
+      },
+      async listEnabled(): Promise<ProfileItem[]> {
+        return items.filter((i) => i.enabled)
+      },
+      async findById(id: number): Promise<ProfileItem | null> {
+        return items.find((i) => i.id === id) ?? null
+      },
+      async upsert(input: UpsertProfileItemInput): Promise<ProfileItem> {
+        const now = new Date().toISOString()
+        const existing = items.find((i) => i.key === input.key)
+        if (existing) {
+          existing.value = input.value
+          existing.enabled = input.enabled ?? true
+          return { ...existing }
+        }
+        const created: ProfileItem = {
+          id: nextId++,
+          key: input.key,
+          value: input.value,
+          enabled: input.enabled ?? true,
+          source: input.source ?? 'user',
+          category: input.category ?? 'general',
+          createdAt: now,
+          updatedAt: now
+        }
+        items.push(created)
+        return { ...created }
+      },
+      async setEnabled(id: number, enabled: boolean): Promise<ProfileItem | null> {
+        const target = items.find((i) => i.id === id)
+        if (!target) return null
+        target.enabled = enabled
+        return { ...target }
+      },
+      async delete(id: number): Promise<boolean> {
+        const idx = items.findIndex((i) => i.id === id)
+        if (idx === -1) return false
+        items.splice(idx, 1)
+        return true
+      },
+      async clearAll(): Promise<number> {
+        const count = items.length
+        items.length = 0
+        return count
+      }
+    }
+
+    const profileService = new ProfileService(fakeProfileRepo)
+    const item1 = await profileService.upsertItem({ key: 'Nghề nghiệp', value: 'Sinh viên IT' })
+    await profileService.upsertItem({ key: 'Ngôn ngữ', value: 'Tiếng Việt' })
+
+    const chatService = new ChatService(model, { profileService })
+
+    await chatService.send('Gợi ý cho tôi lộ trình học')
+    expect(model.lastReceivedMessages[0].content).toContain('<user_profile_data>')
+    expect(model.lastReceivedMessages[0].content).toContain('Sinh viên IT')
+    expect(model.lastReceivedMessages[0].content).toContain('Tiếng Việt')
+
+    // Xóa 1 mục -> mục đó biến mất khỏi prompt
+    await profileService.deleteItem(item1.id)
+    await chatService.send('Hỏi lại lần 2')
+    expect(model.lastReceivedMessages[0].content).not.toContain('Sinh viên IT')
+    expect(model.lastReceivedMessages[0].content).toContain('Tiếng Việt')
+
+    // Xóa toàn bộ -> khối hồ sơ biến mất hoàn toàn khỏi prompt
+    await profileService.clearAll()
+    await chatService.send('Hỏi lại lần 3')
+    expect(model.lastReceivedMessages[0].content).not.toContain('<user_profile_data>')
+    expect(model.lastReceivedMessages[0].content).not.toContain('Tiếng Việt')
+  })
+
+  it('FR-10 / UC-09: điều phối lệnh mở mục qua PermissionGuard (từ chối ngoài allowlist, xác nhận lần đầu, mở thẳng lần sau)', async () => {
+    const model = new MockChatModel()
+    let entries: AllowlistEntry[] = [
+      {
+        id: 'youtube',
+        name: 'YouTube',
+        kind: 'url',
+        target: 'https://www.youtube.com',
+        aliases: ['youtube', 'yt'],
+        enabled: true
+      }
+    ]
+    const fakeAllowlistRepo: AllowlistRepository = {
+      async loadAll(): Promise<AllowlistEntry[]> {
+        return entries
+      },
+      async saveAll(next: AllowlistEntry[]): Promise<void> {
+        entries = next
+      }
+    }
+    const store: Record<string, string> = {}
+    const fakeSettingsRepo: SettingsRepository = {
+      async get(k: string): Promise<string | null> {
+        return store[k] ?? null
+      },
+      async set(k: string, v: string): Promise<void> {
+        store[k] = v
+      },
+      async getAll(): Promise<Record<string, string>> {
+        return store
+      },
+      async setMany(e: Record<string, string>): Promise<void> {
+        Object.assign(store, e)
+      }
+    }
+    const launcher: TargetLauncher = {
+      openUrl: vi.fn().mockResolvedValue(undefined),
+      launchApp: vi.fn().mockResolvedValue(undefined)
+    }
+
+    const permissionGuard = new PermissionGuard({
+      allowlistRepository: fakeAllowlistRepo,
+      settingsRepository: fakeSettingsRepo,
+      launcher
+    })
+
+    const onOpenConfirmationRequired = vi.fn()
+    const chatService = new ChatService(model, {
+      intentRouter: new RuleRouter(),
+      permissionGuard,
+      onOpenConfirmationRequired
+    })
+
+    // 1. Ngoài allowlist -> từ chối
+    const deniedRes = await chatService.send('mở Spotify')
+    expect(deniedRes.text).toContain('Từ chối mở')
+    expect(launcher.openUrl).not.toHaveBeenCalled()
+
+    // 2. Trong allowlist lần đầu -> yêu cầu xác nhận
+    const confirmRes = await chatService.send('mở YouTube')
+    expect(confirmRes.text).toContain('xác nhận')
+    expect(onOpenConfirmationRequired).toHaveBeenCalledWith(
+      expect.objectContaining({
+        entry: expect.objectContaining({ id: 'youtube' })
+      })
+    )
+
+    // 3. Sau khi xác nhận -> lần sau mở thẳng
+    await permissionGuard.confirmAndOpen('youtube', true)
+    const allowedRes = await chatService.send('vào trang web youtube.com')
+    expect(allowedRes.text).toContain('Đã mở trang web "YouTube"')
+    expect(launcher.openUrl).toHaveBeenCalledTimes(2)
   })
 })

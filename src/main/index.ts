@@ -1,4 +1,5 @@
 import { app, shell, BrowserWindow, screen, ipcMain } from 'electron'
+import { existsSync } from 'fs'
 import { join } from 'path'
 import { electronApp, optimizer, is } from '@electron-toolkit/utils'
 import icon from '../../resources/icon.png?asset'
@@ -8,14 +9,25 @@ import { ChatService } from '@core/services/ChatService'
 import { TaskService } from '@core/services/TaskService'
 import { ReminderService } from '@core/services/ReminderService'
 import { RuleRouter } from '@core/services/RuleRouter'
+import { SettingsService } from '@core/services/SettingsService'
+import { ProfileService } from '@core/services/ProfileService'
+import { ActionRegistry } from '@core/services/ActionRegistry'
+import { PermissionGuard } from '@core/services/PermissionGuard'
 import { registerChatIpc } from '@adapters/ipc/chat.ipc'
 import { registerTasksIpc } from '@adapters/ipc/tasks.ipc'
 import { registerRemindersIpc } from '@adapters/ipc/reminders.ipc'
+import { registerSettingsIpc } from '@adapters/ipc/settings.ipc'
+import { registerProfileIpc } from '@adapters/ipc/profile.ipc'
+import { registerPermissionsIpc } from '@adapters/ipc/permissions.ipc'
 import { initDatabase, closeDatabase } from '@adapters/db/database'
 import { runMigrations } from '@adapters/db/migrator'
 import { SqliteConversationRepository } from '@adapters/db/SqliteConversationRepository'
 import { SqliteTaskRepository } from '@adapters/db/SqliteTaskRepository'
 import { SqliteReminderRepository } from '@adapters/db/SqliteReminderRepository'
+import { SqliteSettingsRepository } from '@adapters/db/SqliteSettingsRepository'
+import { SqliteProfileRepository } from '@adapters/db/SqliteProfileRepository'
+import { JsonAllowlistRepository } from '@adapters/fs/JsonAllowlistRepository'
+import { WindowsLauncher } from '@adapters/os/WindowsLauncher'
 import { InAppScheduler } from '@adapters/scheduler/InAppScheduler'
 import { WindowsNotifier } from '@adapters/os/WindowsNotifier'
 import type { MainWindowMode } from '@adapters/os/WindowsNotifier'
@@ -71,6 +83,26 @@ function broadcastToRenderers(channel: string, payload?: unknown): void {
       }
     }
   }
+}
+
+function resolveDefaultAllowlistPath(): string {
+  const resourcesPath = (process as NodeJS.Process & { resourcesPath?: string }).resourcesPath
+  const candidates = [
+    join(process.cwd(), 'resources', 'allowlist.json'),
+    join(__dirname, '../../resources/allowlist.json'),
+    ...(resourcesPath
+      ? [
+          join(resourcesPath, 'app.asar.unpacked', 'resources', 'allowlist.json'),
+          join(resourcesPath, 'resources', 'allowlist.json')
+        ]
+      : [])
+  ]
+  for (const candidate of candidates) {
+    if (existsSync(candidate)) {
+      return candidate
+    }
+  }
+  return join(process.cwd(), 'resources', 'allowlist.json')
 }
 
 function showAndFocusMainWindow(): void {
@@ -151,7 +183,14 @@ function createWindow(): void {
   })
 
   mainWindow.webContents.setWindowOpenHandler((details) => {
-    shell.openExternal(details.url)
+    try {
+      const parsed = new URL(details.url)
+      if (parsed.protocol === 'https:') {
+        void shell.openExternal(parsed.toString())
+      }
+    } catch {
+      // Từ chối URL không hợp lệ hoặc không sử dụng giao thức HTTPS
+    }
     return { action: 'deny' }
   })
 
@@ -252,6 +291,46 @@ if (!hasSingleInstanceLock) {
       const conversationRepo = new SqliteConversationRepository(db)
       const taskRepo = new SqliteTaskRepository(db)
       const reminderRepo = new SqliteReminderRepository(db)
+      const settingsRepo = new SqliteSettingsRepository(db)
+      const profileRepo = new SqliteProfileRepository(db)
+
+      const profileService = new ProfileService(profileRepo)
+
+      const allowlistRepo = new JsonAllowlistRepository({
+        userFilePath: join(app.getPath('userData'), 'allowlist.json'),
+        defaultFilePath: resolveDefaultAllowlistPath()
+      })
+      const windowsLauncher = new WindowsLauncher({
+        openExternalFn: (url) => shell.openExternal(url)
+      })
+      const actionRegistry = new ActionRegistry()
+      const permissionGuard = new PermissionGuard({
+        allowlistRepository: allowlistRepo,
+        settingsRepository: settingsRepo,
+        launcher: windowsLauncher,
+        actionRegistry
+      })
+
+      const settingsService = new SettingsService(settingsRepo, {
+        onSettingsChanged: (updated) => {
+          const prevModel = ollamaModel.getModel()
+          ollamaModel.setModel(updated.model)
+          broadcastToRenderers('settings:updated', updated)
+          if (prevModel !== updated.model) {
+            void ollamaModel
+              .health()
+              .then((health) => {
+                broadcastToRenderers('chat:model:status', health)
+              })
+              .catch(() => {
+                // bỏ qua lỗi kiểm tra health nền khi đổi model
+              })
+          }
+        }
+      })
+
+      const initialSettings = await settingsService.getSettings()
+      ollamaModel.setModel(initialSettings.model)
 
       const scheduler = new InAppScheduler({
         onError: (jobId, err) => {
@@ -305,14 +384,32 @@ if (!hasSingleInstanceLock) {
         intentRouter: ruleRouter,
         taskService,
         reminderService,
+        profileService,
+        permissionGuard,
         onTasksChanged: () => broadcastToRenderers('tasks:updated'),
-        onRemindersChanged: () => broadcastToRenderers('reminders:updated')
+        onRemindersChanged: () => broadcastToRenderers('reminders:updated'),
+        onOpenConfirmationRequired: (payload) =>
+          broadcastToRenderers('permissions:confirm-request', payload)
       })
       await chatService.init()
 
-      registerChatIpc(chatService)
+      registerChatIpc(chatService, {
+        onPersistenceChanged: async () => {
+          const latest = await settingsService.getSettings()
+          broadcastToRenderers('settings:updated', latest)
+        }
+      })
       registerTasksIpc(taskService)
       registerRemindersIpc(reminderService)
+      registerSettingsIpc(settingsService, {
+        listInstalledModels: () => ollamaModel.listModels()
+      })
+      registerProfileIpc(profileService, {
+        onChanged: () => broadcastToRenderers('profile:updated')
+      })
+      registerPermissionsIpc(permissionGuard, {
+        onChanged: () => broadcastToRenderers('permissions:updated')
+      })
     } catch (err) {
       console.error('[SQLite] Failed to initialize database:', err)
       const fallbackChatService = new ChatService(ollamaModel, { intentRouter: ruleRouter })

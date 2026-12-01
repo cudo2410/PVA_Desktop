@@ -8,11 +8,20 @@ import {
 import type { IntentRouter } from '../ports/IntentRouter'
 import type { TaskService } from './TaskService'
 import type { ReminderService } from './ReminderService'
+import type { ProfileService } from './ProfileService'
+import type { PermissionGuard } from './PermissionGuard'
+import type { AllowlistEntry } from '../models/Allowlist'
+import type { ActionRiskLevel } from '../models/SystemAction'
 import { RECURRENCE_LABELS } from '../models/Recurrence'
 import { ValidationError } from '../models/ModelError'
 
 export interface ChatServiceResponse {
   text: string
+}
+
+export interface PendingOpenConfirmation {
+  entry: AllowlistEntry
+  riskLevel: ActionRiskLevel
 }
 
 export const DEFAULT_SYSTEM_PROMPT =
@@ -27,8 +36,11 @@ export interface ChatServiceOptions {
   intentRouter?: IntentRouter
   taskService?: TaskService
   reminderService?: ReminderService
+  profileService?: ProfileService
+  permissionGuard?: PermissionGuard
   onTasksChanged?: () => void
   onRemindersChanged?: () => void
+  onOpenConfirmationRequired?: (payload: PendingOpenConfirmation) => void
 }
 
 function formatLocalDateTime(iso: string): string {
@@ -49,8 +61,11 @@ export class ChatService {
   private readonly intentRouter?: IntentRouter
   private readonly taskService?: TaskService
   private readonly reminderService?: ReminderService
+  private readonly profileService?: ProfileService
+  private readonly permissionGuard?: PermissionGuard
   private readonly onTasksChanged?: () => void
   private readonly onRemindersChanged?: () => void
+  private readonly onOpenConfirmationRequired?: (payload: PendingOpenConfirmation) => void
   private readonly systemPrompt: string
   private recentMessages: Message[] = []
   private activeConversationId?: number
@@ -62,8 +77,11 @@ export class ChatService {
     this.intentRouter = options?.intentRouter
     this.taskService = options?.taskService
     this.reminderService = options?.reminderService
+    this.profileService = options?.profileService
+    this.permissionGuard = options?.permissionGuard
     this.onTasksChanged = options?.onTasksChanged
     this.onRemindersChanged = options?.onRemindersChanged
+    this.onOpenConfirmationRequired = options?.onOpenConfirmationRequired
     this.systemPrompt = options?.systemPrompt || DEFAULT_SYSTEM_PROMPT
   }
 
@@ -222,9 +240,14 @@ export class ChatService {
     return clean.slice(0, maxLength).trim() + '...'
   }
 
-  private buildContextPayload(userMessage: Message): Message[] {
+  private async buildContextPayload(userMessage: Message): Promise<Message[]> {
+    const profileBlock = await this.profileService?.buildPromptDataBlock()
+    const fullSystemContent = profileBlock
+      ? `${this.systemPrompt}\n\n${profileBlock}`
+      : this.systemPrompt
+
     const payload: Message[] = [
-      { role: 'system', content: this.systemPrompt },
+      { role: 'system', content: fullSystemContent },
       ...this.recentMessages.slice(-MAX_CONTEXT_MESSAGES),
       userMessage
     ]
@@ -354,8 +377,25 @@ export class ChatService {
     }
 
     if (intent.type === 'open_target') {
-      // FR-16: Không thực thi lệnh mở ứng dụng/website khi chưa đi qua PermissionGuard (triển khai ở Tuần 5)
-      return `Tôi đã nhận diện yêu cầu mở "${intent.target}". Để đảm bảo an toàn, thao tác mở ứng dụng/website sẽ chỉ thực thi qua danh sách cho phép (PermissionGuard & Allowlist).`
+      if (!this.permissionGuard) {
+        return `Tôi đã nhận diện yêu cầu mở "${intent.target}". Để đảm bảo an toàn, thao tác mở ứng dụng/website sẽ chỉ thực thi qua danh sách cho phép (PermissionGuard & Allowlist).`
+      }
+
+      const openRes = await this.permissionGuard.requestOpen(intent.target)
+      if (openRes.status === 'denied') {
+        return `${openRes.reason} Bạn có thể cấu hình tại mục Cài đặt > Quyền thao tác.`
+      }
+      if (openRes.status === 'needs_confirmation') {
+        this.onOpenConfirmationRequired?.({
+          entry: openRes.entry,
+          riskLevel: openRes.riskLevel
+        })
+        return `Yêu cầu mở "${openRes.entry.name}" (${openRes.entry.target}) lần đầu tiên. Vui lòng xác nhận trên hộp thoại để tiếp tục.`
+      }
+      if (openRes.status === 'executed') {
+        return openRes.message
+      }
+      return openRes.reason
     }
 
     return null
@@ -384,7 +424,7 @@ export class ChatService {
       return { text: routedReply }
     }
 
-    const payload = this.buildContextPayload(userMessage)
+    const payload = await this.buildContextPayload(userMessage)
     const result = await this.chatModel.complete(payload, opts)
 
     const assistantMessage: Message = {
@@ -425,7 +465,7 @@ export class ChatService {
       return { text: routedReply }
     }
 
-    const payload = this.buildContextPayload(userMessage)
+    const payload = await this.buildContextPayload(userMessage)
     let fullText = ''
 
     for await (const chunk of this.chatModel.stream(payload, opts)) {

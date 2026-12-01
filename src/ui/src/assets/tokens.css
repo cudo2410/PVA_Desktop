@@ -67,11 +67,16 @@
 
   --glass-bg: rgba(14, 22, 29, 0.88);
   --glass-bg-solid: #0e161d;
+  --glass-bg-drawer: rgba(14, 22, 29, 0.94);
   --glass-bg-header: rgba(12, 20, 27, 0.78);
   --glass-bg-elevated: rgba(19, 30, 39, 0.92);
   --glass-bg-elevated-solid: #131e27;
+  --glass-bg-popover: rgba(16, 25, 33, 0.95);
+  --glass-bg-popover-translucent: rgba(14, 22, 29, 0.56);
+  --glass-bg-toast: rgba(14, 22, 29, 0.5);
   --glass-bg-hover: rgba(25, 39, 50, 0.96);
   --glass-bg-subtle: rgba(186, 230, 214, 0.045);
+  --switch-track-bg: rgba(186, 230, 214, 0.14);
 
   --glass-border: rgba(186, 230, 214, 0.1);
   --glass-border-strong: rgba(186, 230, 214, 0.19);
@@ -144,4 +149,73 @@
   --duration-slow: 280ms;
   --ease-standard: cubic-bezier(0.2, 0.8, 0.2, 1);
   --ease-exit: cubic-bezier(0.4, 0, 1, 1);
+}
+
+/* ==========================================================================
+   8. LIGHT THEME — MATTE DAYLIGHT GLASS (WCAG AA+ CONTRAST)
+   ========================================================================== */
+:root[data-theme='light'] {
+  --color-bg-base: #eef2f6;
+  --color-bg-stage: #dce4ee;
+
+  --glass-bg: rgba(255, 255, 255, 0.86);
+  --glass-bg-solid: #ffffff;
+  --glass-bg-drawer: rgba(255, 255, 255, 0.94);
+  --glass-bg-header: rgba(248, 250, 252, 0.9);
+  --glass-bg-elevated: rgba(241, 245, 249, 0.94);
+  --glass-bg-elevated-solid: #f8fafc;
+  --glass-bg-popover: rgba(255, 255, 255, 0.96);
+  --glass-bg-popover-translucent: rgba(255, 255, 255, 0.88);
+  --glass-bg-toast: rgba(255, 255, 255, 0.88);
+  --glass-bg-hover: rgba(226, 232, 240, 0.94);
+  --glass-bg-subtle: rgba(15, 23, 42, 0.05);
+  --switch-track-bg: rgba(15, 23, 42, 0.18);
+
+  --glass-border: rgba(15, 23, 42, 0.1);
+  --glass-border-strong: rgba(15, 23, 42, 0.2);
+  --glass-divider: rgba(15, 23, 42, 0.08);
+  --glass-highlight: inset 0 1px 0 0 rgba(255, 255, 255, 0.78);
+
+  --shadow-sm: 0 4px 12px rgba(15, 23, 42, 0.07);
+  --shadow-md: 0 10px 26px rgba(15, 23, 42, 0.1);
+  --shadow-lg: 0 18px 42px rgba(15, 23, 42, 0.14);
+  --shadow-panel: 0 12px 34px rgba(15, 23, 42, 0.09), inset 0 1px 0 rgba(255, 255, 255, 0.75);
+
+  --color-text-primary: #0f172a;
+  --color-text-secondary: #334155;
+  --color-text-muted: #475569;
+  --color-text-placeholder: #64748b;
+
+  --color-accent: #059669;
+  --color-accent-strong: #047857;
+  --color-accent-deep: #065f46;
+  --color-accent-mint: #047857;
+  --color-accent-mint-soft: #065f46;
+  --color-accent-subtle: rgba(5, 150, 105, 0.12);
+  --color-accent-subtle-strong: rgba(5, 150, 105, 0.2);
+  --color-accent-border: rgba(5, 150, 105, 0.36);
+
+  --color-teal: #0d9488;
+  --color-teal-subtle: rgba(13, 148, 136, 0.12);
+  --color-teal-border: rgba(13, 148, 136, 0.32);
+  --color-teal-text: #0f766e;
+
+  --color-recurrence-subtle: rgba(109, 40, 217, 0.1);
+  --color-recurrence-border: rgba(109, 40, 217, 0.26);
+  --color-recurrence-text: #6d28d9;
+
+  --color-success: #059669;
+  --color-success-subtle: rgba(5, 150, 105, 0.12);
+  --color-success-border: rgba(5, 150, 105, 0.32);
+  --color-success-text: #047857;
+
+  --color-warning: #d97706;
+  --color-warning-subtle: rgba(217, 119, 6, 0.12);
+  --color-warning-border: rgba(217, 119, 6, 0.32);
+  --color-warning-text: #b45309;
+
+  --color-danger: #dc2626;
+  --color-danger-subtle: rgba(220, 38, 38, 0.1);
+  --color-danger-border: rgba(220, 38, 38, 0.3);
+  --color-danger-text: #b91c1c;
 }

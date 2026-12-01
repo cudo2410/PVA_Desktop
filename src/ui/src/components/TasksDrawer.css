@@ -45,7 +45,7 @@
 
 @supports (backdrop-filter: blur(1px)) {
   .tasks-drawer {
-    background-color: rgba(14, 22, 29, 0.94);
+    background-color: var(--glass-bg-drawer);
     background-image: var(--matte-noise-image);
     backdrop-filter: var(--glass-blur);
     -webkit-backdrop-filter: var(--glass-blur);
@@ -159,7 +159,7 @@
   height: var(--switch-h);
   border: none;
   border-radius: var(--radius-pill);
-  background: rgba(186, 230, 214, 0.14);
+  background: var(--switch-track-bg);
   box-shadow: inset 0 0 0 1px var(--glass-border-strong);
   flex-shrink: 0;
   transition:
@@ -239,6 +239,114 @@
   line-height: 1.4;
 }
 
+/* Bảng chọn thời điểm Nhắc hẹn khi bật công tắc Nhắc hẹn */
+@keyframes reminderTimingEnter {
+  from {
+    opacity: 0;
+    transform: translateY(-4px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+.reminder-timing-panel {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 10px;
+  border-radius: var(--radius-card);
+  background: var(--glass-bg-elevated);
+  border: 1px solid var(--glass-border);
+  box-shadow: var(--glass-highlight);
+  animation: reminderTimingEnter var(--duration-fast) var(--ease-standard);
+}
+
+.reminder-timing-panel.is-compact {
+  padding: 8px;
+  gap: 6px;
+}
+
+.reminder-preset-pills {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.reminder-preset-pill {
+  height: 27px;
+  padding: 0 10px;
+  border-radius: var(--radius-pill);
+  border: 1px solid var(--glass-border);
+  background: var(--glass-bg-subtle);
+  color: var(--color-text-secondary);
+  font-size: var(--font-size-xs);
+  font-weight: var(--font-weight-medium);
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  transition:
+    background-color var(--duration-fast) ease,
+    border-color var(--duration-fast) ease,
+    color var(--duration-fast) ease,
+    transform var(--duration-fast) var(--ease-standard);
+}
+
+.reminder-preset-pill:hover {
+  background: var(--glass-bg-hover);
+  border-color: var(--glass-border-strong);
+  color: var(--color-text-primary);
+}
+
+.reminder-preset-pill:active {
+  transform: scale(0.96);
+}
+
+.reminder-preset-pill.is-active {
+  background: var(--color-teal-subtle);
+  border-color: var(--color-teal-border);
+  color: var(--color-teal-text);
+  font-weight: var(--font-weight-semibold);
+}
+
+.reminder-custom-picker-row {
+  display: flex;
+  align-items: center;
+  width: 100%;
+}
+
+.reminder-timing-preview {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: var(--font-size-xs);
+  line-height: 1.4;
+}
+
+.reminder-timing-preview.is-ready {
+  color: var(--color-teal-text);
+}
+
+.reminder-timing-preview.is-hint {
+  color: var(--color-text-muted);
+}
+
+.reminder-scheduled-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  font-size: var(--font-size-xs);
+  font-weight: var(--font-weight-semibold);
+  padding: 2px 8px;
+  border-radius: var(--radius-pill);
+  background: var(--color-teal-subtle);
+  border: 1px solid var(--color-teal-border);
+  color: var(--color-teal-text);
+  line-height: 1.3;
+}
+
 /* Thanh 2 Dropdown: Bộ lọc (trái) & Sắp xếp (phải) */
 .tasks-controls-bar {
   display: flex;
@@ -308,7 +416,7 @@
   height: 20px;
   margin-top: 1px;
   border-radius: 6px;
-  border: 1.5px solid rgba(186, 230, 214, 0.34);
+  border: 1.5px solid var(--glass-border-strong);
   background: transparent;
   color: #ffffff;
   display: inline-flex;
@@ -638,7 +746,7 @@ html.is-toast-overlay #root {
 
 @supports (backdrop-filter: blur(1px)) {
   .reminder-toast {
-    background-color: rgba(14, 22, 29, 0.5);
+    background-color: var(--glass-bg-toast);
     background-image: var(--matte-noise-image);
     backdrop-filter: blur(24px) saturate(175%);
     -webkit-backdrop-filter: blur(24px) saturate(175%);
@@ -774,7 +882,8 @@ html.is-toast-overlay #root {
   .tasks-drawer,
   .tasks-drawer.closing,
   .reminder-toast,
-  .reminder-toast.is-closing {
+  .reminder-toast.is-closing,
+  .reminder-timing-panel {
     animation: none;
   }
 }

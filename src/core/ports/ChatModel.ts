@@ -25,4 +25,7 @@ export interface ChatModel {
     onChunk: (chunk: string) => void,
     opts?: Partial<ChatModelOptions>
   ): Promise<void>
+  getModel?(): string
+  setModel?(model: string): void
+  listModels?(): Promise<string[]>
 }

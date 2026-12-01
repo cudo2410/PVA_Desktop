@@ -1,6 +1,6 @@
 # BÁO CÁO ĐỒNG BỘ TÀI LIỆU ĐẶC TẢ SRS v2.1 (TRỢ LÝ ẢO CÁ NHÂN PVA)
 
-_Ngày cập nhật: 15/11/2026_  
+_Ngày cập nhật: 26/11/2026_  
 _Quy chuẩn tuân thủ: Rule 6 (Safety & Approval) & Rule 53 (Coding Standards)_
 
 ---
@@ -320,7 +320,6 @@ flowchart TD
    - **Audio Engine & G1 Dataset**: Bộ dữ liệu 30 câu lệnh tiếng Việt chuẩn 16kHz mono WAV (`g1-dataset/`), bộ công cụ ghi âm trực tiếp Web Audio API phục vụ đánh giá mô hình STT Cổng G1.
    - **Hệ điều hành Windows**: Tích hợp an toàn qua Electron API (`shell.openExternal` với whitelist https/mailto, `BrowserWindow` cấu hình CSP bảo mật).
 
-
 ---
 
 ## 5. Kết quả Spike công nghệ, Cổng kiểm định G1 (Mốc M2) & Điểm mở rộng Voice Ports (Tuần 3)
@@ -328,6 +327,7 @@ flowchart TD
 _Ngày cập nhật đồng bộ: 22/11/2026_
 
 ### 5.1. Kết quả kiểm định Cổng G1 (STT, TTS, Avatar) & Quyết định FR-03
+
 Chi tiết bảng số đo đầy đủ được lưu tại `docs/G1_Report.md`. Tóm tắt số liệu thực nghiệm trên máy mục tiêu (i5-12500H 16 luồng, RTX 3050 Ti 4 GB VRAM, Windows 11):
 
 - **STT (`whisper.cpp b5907` CPU OpenBLAS trên bộ 30 câu `g1-dataset`, 238 từ):**
@@ -346,6 +346,7 @@ Chi tiết bảng số đo đầy đủ được lưu tại `docs/G1_Report.md`.
   - **Quyết định Avatar:** Cả hai đều đạt chuẩn NFR-03; MVP **duy trì Dual Video Seamless Loop** để tiết kiệm RAM/CPU và đơn giản hóa đóng gói; VRM 3D được chứng minh khả thi cho Giai đoạn 2.
 
 ### 5.2. Số liệu nền lần đầu NFR-02 và NFR-03 (chốt ngưỡng sơ bộ Mục 6 SRS v2.1)
+
 - **NFR-02 (`qwen3:1.7b`, `think: false`, `num_gpu: 0`, 20 câu tiếng Việt):**
   - Trạng thái "Đang xử lý" trên UI: **`< 16 ms`** (đồng bộ trước IPC, đạt ngưỡng ≤ 200 ms).
   - Cold start: TTFT `3.016,3 ms`.
@@ -355,9 +356,9 @@ Chi tiết bảng số đo đầy đủ được lưu tại `docs/G1_Report.md`.
   - VRAM GPU RTX 3050 Ti: **`171–179 MiB`** — **ĐẠT** (≤ 3.584 MiB / 3,5 GB). Ghi nhận: Driver NVIDIA `546.30` phát sinh lỗi CUDA kernel image với Ollama `0.40.15`, nên ứng dụng vận hành ổn định bằng chế độ CPU AVX2 (`num_gpu: 0`).
 
 ### 5.3. Bổ sung Hợp đồng Port giọng nói (Mục 8.2 SRS v2.1)
+
 - **`src/core/ports/SpeechToText.ts`**: Port trừu tượng cho nhận dạng giọng nói (`health()`, `transcribeFile()`, `transcribeBuffer()`), chuẩn hóa mã lỗi `SttErrorCode`.
 - **`src/core/ports/TextToSpeech.ts`**: Port trừu tượng cho tổng hợp tiếng nói (`health()`, `listVoices()`, `synthesize()`, `stop()`), chuẩn hóa mã lỗi `TtsErrorCode`.
-
 
 ---
 
@@ -366,56 +367,62 @@ Chi tiết bảng số đo đầy đủ được lưu tại `docs/G1_Report.md`.
 _Ngày cập nhật đồng bộ: 22/11/2026_
 
 ### 6.1. Quản lý Công việc (FR-04) & Chuẩn hóa Model `Task`
+
 - **Chuẩn hóa `src/core/models/Task.ts`**: Đồng bộ 100% với bảng `tasks` trong `migrations/001_initial_schema.sql` (`id: number`, `title: string`, `dueAt: string | null`, `status: 'open' | 'done'`, `createdAt: string`, `updatedAt: string`), kèm `TaskStatusFilter` (`'all' | 'open' | 'done'`) và `TaskSortBy` (`'due_asc' | 'due_desc' | 'created_desc'`).
 - **Port & Service**: `TaskRepository` (`src/core/ports/TaskRepository.ts`), `TaskService` (`src/core/services/TaskService.ts`) kiểm tra tiêu đề không rỗng (≤ 200 ký tự), chuẩn hóa thời hạn ISO-8601 UTC, lọc trạng thái và sắp xếp theo hạn (đẩy việc không có hạn xuống cuối).
 - **Adapter SQLite**: `SqliteTaskRepository` (`src/adapters/db/SqliteTaskRepository.ts`) thay thế đề xuất `MySqlTaskRepo` cũ, đồng bộ kiến trúc SQLite embedded (`better-sqlite3`).
 - **Giao diện FR-04**: `TasksDrawer` (`src/ui/src/components/TasksDrawer.tsx`) phong cách Apple Liquid Glass với thêm, sửa inline, xóa có xác nhận (`ConfirmModal`), đánh dấu hoàn thành, lọc theo trạng thái và sắp xếp theo hạn.
 
 ### 6.2. Nhắc nhở (FR-05), Khay hệ thống & Thông báo Windows (R-05)
+
 - **Model & Ports**: `Reminder` (`src/core/models/Reminder.ts`), `ReminderRepository` (`src/core/ports/ReminderRepository.ts`), `Notifier` (`src/core/ports/Notifier.ts`), và **điểm mở rộng GĐ2 `Scheduler`** (`src/core/ports/Scheduler.ts` — sẵn sàng thay thế bằng Windows Task Scheduler cho `FR-05B`).
 - **`InAppScheduler` (`src/adapters/scheduler/InAppScheduler.ts`)**: Hẹn giờ trong ứng dụng bằng `setTimeout` có chia chặng khi vượt giới hạn 32-bit (`2_147_483_647 ms`).
-- **`ReminderService` (`src/core/services/ReminderService.ts`)**: Từ chối thời điểm ở quá khứ; `restoreOnStartup()` tự động nạp lại các nhắc `scheduled` còn hạn và đánh dấu `missed` (*"Đã lỡ"*) cho các nhắc quá hạn khi ứng dụng tắt.
+- **`ReminderService` (`src/core/services/ReminderService.ts`)**: Từ chối thời điểm ở quá khứ; `restoreOnStartup()` tự động nạp lại các nhắc `scheduled` còn hạn và đánh dấu `missed` (_"Đã lỡ"_) cho các nhắc quá hạn khi ứng dụng tắt.
 - **Khay hệ thống & Thông báo Windows**:
-  - `TrayManager` (`src/adapters/os/TrayManager.ts`): Icon khay hệ thống với menu *Mở PVA / Thoát PVA*; đóng cửa sổ sẽ thu xuống khay để lịch nhắc tiếp tục hoạt động; `app.requestSingleInstanceLock()` tránh mở trùng tiến trình.
+  - `TrayManager` (`src/adapters/os/TrayManager.ts`): Icon khay hệ thống với menu _Mở PVA / Thoát PVA_; đóng cửa sổ sẽ thu xuống khay để lịch nhắc tiếp tục hoạt động; `app.requestSingleInstanceLock()` tránh mở trùng tiến trình.
   - `MiniWidgetWindow` (`src/adapters/os/MiniWidgetWindow.ts`) + `MiniWidgetApp` (`src/ui/src/components/MiniWidgetApp.tsx`): Cửa sổ thu nhỏ nổi kiểu Microsoft Teams (`300×196px` mặc định với vùng đệm glow `22px`, cho phép kéo chỉnh kích thước trực tiếp từ 8 cạnh/góc bám sát viền khung trong phạm vi `220×148` đến `680×460` qua IPC `mini-widget:get-bounds` / `mini-widget:resize`, `#mini-widget`, luôn nổi, không hiện icon thừa trên Taskbar), hiển thị Asada Sinon với tên và nút điều khiển frameless co giãn theo `%` có giới hạn tối đa (`window.api.window.restoreFromMini`, `window.api.window.hideMiniToTray`).
   - `WindowsNotifier` (`src/adapters/os/WindowsNotifier.ts`) + `ToastOverlayWindow` (`src/adapters/os/ToastOverlayWindow.ts`): Phân luồng thông báo thông minh theo 3 trạng thái cửa sổ (tránh bắn trùng):
     1. Cửa sổ chính đang mở (`visible`): chỉ hiện hàng đợi `ReminderToast` kính trong suốt mờ trong app (có avatar Asada Sinon, xếp chồng đẩy thẻ cũ lên trên, tự đóng sau 8 giây, dừng khi hover) + âm thanh chuông pha lê tùy chỉnh (`notificationSound.ts`, Web Audio API).
     2. Thu nhỏ `_` (hiện `MiniWidgetWindow`): chỉ hiện cửa sổ nổi Desktop trong suốt (`#toast-overlay`, luôn nổi góc dưới-phải, tự nâng `bottomOffset` nằm phía trên Mini Widget, không cướp focus, xuyên chuột vùng trống) + âm thanh chuông tùy chỉnh.
     3. Đóng `✕` (trên cửa sổ chính hoặc trên Mini Widget) để chạy ngầm hoàn toàn dưới System Tray (`hidden`): gửi Windows Notification gốc (tự resize `resources/ava.jpg` sang PNG ARGB `64×64` cho Win32 `displayBalloon` và `128×128` cho `Notification` để tránh giới hạn `HICON`, tự lưu trong Trung tâm thông báo **Win + N**) với `silent: true` kèm phát âm thanh chuông tùy chỉnh của PVA (`backgroundThrottling: false` trên `mainWindow` kết hợp tự tạm dừng `<video>` khi `visibilityState === 'hidden'`).
   - Thống nhất `AppUserModelId = 'com.pva.desktop'` giữa `src/main/index.ts` (`app.setAppUserModelId`) và `electron-builder.yml` (`appId: com.pva.desktop`).
-  - Giao diện Tab Nhắc nhở ghi rõ: *"Chỉ nhắc khi PVA đang chạy (kể cả khi cửa sổ đã ẩn xuống khay hệ thống)."*
+  - Giao diện Tab Nhắc nhở ghi rõ: _"Chỉ nhắc khi PVA đang chạy (kể cả khi cửa sổ đã ẩn xuống khay hệ thống)."_
 
 ### 6.3. Bộ định tuyến lệnh `RuleRouter` v1 (FR-16) & Điểm mở rộng `IntentRouter`
+
 - **Điểm mở rộng GĐ2 `IntentRouter` (`src/core/ports/IntentRouter.ts`)**: Hợp đồng `route(input, now?) => Promise<RoutedIntent>`, sẵn sàng thay bằng LLM tool-calling ở Giai đoạn 2.
-- **`VietnameseTimeParser` (`src/core/services/VietnameseTimeParser.ts`)**: Hiểu giờ tương đối (*"sau 2 phút"*, *"15 phút nữa"*, *"sau 1 tiếng rưỡi"*, *"nửa tiếng nữa"*), giờ cụ thể (*"14h30"*, *"8 giờ rưỡi tối"*, *"8h kém 15"*, *"9 giờ sáng mai"*) và ngày (*"hôm nay"*, *"ngày mai"*, *"thứ sáu"*, *"ngày 25/11"*).
+- **`VietnameseTimeParser` (`src/core/services/VietnameseTimeParser.ts`)**: Hiểu giờ tương đối (_"sau 2 phút"_, _"15 phút nữa"_, _"sau 1 tiếng rưỡi"_, _"nửa tiếng nữa"_), giờ cụ thể (_"14h30"_, _"8 giờ rưỡi tối"_, _"8h kém 15"_, _"9 giờ sáng mai"_) và ngày (_"hôm nay"_, _"ngày mai"_, _"thứ sáu"_, _"ngày 25/11"_).
 - **`RuleRouter` v1 (`src/core/services/RuleRouter.ts`)**: Phân loại `create_task`, `set_reminder`, `open_target`, `ambiguous`, `chat`. Kiểm thử tự động đạt **32/32 (100% ≥ 90%)** trên bộ câu mẫu tiếng Việt.
 - **Tích hợp `ChatService`**: Tự động thực thi `create_task` / `set_reminder` qua chat và đồng bộ UI; lệnh `open_target` chỉ nhận diện và không thực thi trực tiếp cho tới khi nối `PermissionGuard` (Tuần 5).
 
 ### 6.4. Bổ sung IPC Channels & Preload API
+
 - **Tasks IPC (`src/adapters/ipc/tasks.ipc.ts`)**: `tasks:list`, `tasks:create`, `tasks:update`, `tasks:toggle`, `tasks:delete`, event `tasks:updated`.
 - **Reminders IPC (`src/adapters/ipc/reminders.ipc.ts`)**: `reminders:list`, `reminders:create`, `reminders:cancel`, `reminders:delete`, events `reminders:fired`, `reminders:updated`.
 - **Preload (`window.api.tasks.*`, `window.api.reminders.*`)**: Định kiểu tập trung tại `src/preload/types.ts`.
 
 ### 6.5. Đóng gói thử lần 1 (`electron-builder`)
+
 - Cập nhật `electron-builder.yml`: `appId: com.pva.desktop`, `productName: PVA`, `win.executableName: PVA`, thêm `migrations/**` vào `asarUnpack`, loại trừ `docs/**`, `g1-dataset/**`, `scripts/**`.
 - Cập nhật `migrator.ts` hỗ trợ đường dẫn `process.resourcesPath/app.asar.unpacked/migrations` khi chạy từ bản đóng gói `.exe`.
 
-
 ### 6.6. Nâng cấp Giao diện gộp Công việc & Nhắc nhở, Chu kỳ lặp lại & Control Liquid Glass riêng
+
 - **Migration mới `migrations/002_add_recurrence.sql`**: Bổ sung cột `recurrence TEXT NOT NULL DEFAULT 'none' CHECK (recurrence IN ('none', 'daily', 'weekly', 'monthly'))` trên cả hai bảng `tasks` và `reminders` (vẫn giữ lưu trữ lịch sử tách riêng thành 2 bảng độc lập theo FR-04 & FR-05).
 - **Model & Logic lặp lại (`src/core/models/Recurrence.ts`)**:
   - `TaskService.toggleTaskStatus()`: khi đánh dấu hoàn thành công việc có lặp lại, bản ghi cũ giữ trạng thái `'done'` trong lịch sử và tự sinh bản ghi `'open'` mới cho chu kỳ kế tiếp (hàng ngày / hàng tuần / hàng tháng, xử lý chuẩn cuối tháng 31/01 → 28/02).
   - `ReminderService`: nhắc lặp khi bắn (`fired`) hoặc bị lỡ lúc app tắt (`missed`) đều giữ bản ghi lịch sử và tự tạo lịch mới cho chu kỳ tương lai gần nhất. Xóa công việc sẽ tự hủy nhắc `scheduled` đang gắn kèm.
-  - `RuleRouter`: nhận diện thêm mẫu câu *"hàng ngày / mỗi ngày"*, *"hàng tuần / mỗi tuần"*, *"hàng tháng / mỗi tháng"*.
+  - `RuleRouter`: nhận diện thêm mẫu câu _"hàng ngày / mỗi ngày"_, _"hàng tuần / mỗi tuần"_, _"hàng tháng / mỗi tháng"_.
 - **UI gộp 1 màn & Custom Apple Liquid Glass Controls (`src/ui/src/components/`)**:
   - Loại bỏ hoàn toàn `<input type="datetime-local">` và `<select>` gốc của Windows.
-  - `GlassDateTimePicker.tsx`: popover lịch tháng tiếng Việt (`T2`–`CN`) bung sang bên trái ngoài vùng Drawer (`position: fixed`), cho phép nhập tay trực tiếp Giờ/Phút kèm nút `−`/`+`, nút *Xóa ngày giờ* chỉ đặt lại về thời điểm hiện tại mà không đóng popup, chọn nhanh `+2 phút / +15 phút / +1 giờ / Mai 09:00`, căn giữa nội dung trigger và animation vào/ra mượt mà (`transform`, `opacity`, `blur`).
+  - `GlassDateTimePicker.tsx`: popover lịch tháng tiếng Việt (`T2`–`CN`) bung sang bên trái ngoài vùng Drawer (`position: fixed`), cho phép nhập tay trực tiếp Giờ/Phút kèm nút `−`/`+`, nút _Xóa ngày giờ_ chỉ đặt lại về thời điểm hiện tại mà không đóng popup, chọn nhanh `+2 phút / +15 phút / +1 giờ / Mai 09:00`, căn giữa nội dung trigger và animation vào/ra mượt mà (`transform`, `opacity`, `blur`).
   - `GlassSelect.tsx`: dropdown kính mờ dùng portal `position: fixed` với animation đóng/mở mượt mà, tự căn vị trí trong viewport (dùng cho chọn chu kỳ lặp lại và sắp xếp).
   - Toàn bộ layout & controls của cụm Công việc/Nhắc nhở dùng đơn vị responsive `%`, `vw`, `vh` kết hợp `clamp(min, preferred, max)`.
-  - `TasksDrawer.tsx`: gộp thành 1 màn hình thống nhất (1 form thêm có công tắc *"Nhắc hẹn"* lưu đồng thời sang 2 bảng `tasks` & `reminders`, thanh 2 dropdown Bộ lọc `Tất cả / Chưa xong / Đã xong / Có nhắc / Đã lỡ` căn trái và Sắp xếp căn phải, sửa inline dùng `GlassDateTimePicker` & `GlassSelect` kèm công tắc bật/tắt *"Nhắc hẹn"*).
+  - `TasksDrawer.tsx`: gộp thành 1 màn hình thống nhất (1 form thêm có công tắc _"Nhắc hẹn"_ lưu đồng thời sang 2 bảng `tasks` & `reminders`, thanh 2 dropdown Bộ lọc `Tất cả / Chưa xong / Đã xong / Có nhắc / Đã lỡ` căn trái và Sắp xếp căn phải, sửa inline dùng `GlassDateTimePicker` & `GlassSelect` kèm công tắc bật/tắt _"Nhắc hẹn"_).
   - Cửa sổ chính (`src/main/index.ts`): kích thước khởi động mặc định `1360 × 800` (tự co vừa `workAreaSize`, `center: true`, nền `#060a0e`).
 
 ### 6.7. Chuẩn hóa Hệ thống Giao diện Matte Gravity Glass (Hướng 1), Bo góc Đồng tâm & Responsive
+
 _Ngày cập nhật đồng bộ: 24/11/2026_
 
 - **Hợp nhất nguồn Design Tokens (`src/ui/src/assets/tokens.css`, `base.css`, `main.css`)**:
@@ -432,3 +439,67 @@ _Ngày cập nhật đồng bộ: 24/11/2026_
 - **Responsive toàn diện**:
   - Chuyển `chatWidth` trong `App.tsx` từ `px` cứng sang phần trăm viewport (`chatWidthPct`, mặc định `40%`, giới hạn `28%–65%`, áp `clamp(280px, ${chatWidthPct}vw, 70vw)`) với tương thích ngược `localStorage`.
   - Hỗ trợ tự động chuyển bố cục xếp dọc ở `≤ 860px` và full-bleed không tràn ở `≤ 520px` / chiều cao `≤ 600px`.
+
+### 6.8. Đồng bộ trạng thái khởi chạy Ollama: Recursive Scheduled Polling, Timeout Guard 15s & IPC Event Push (Mục 7 NFR-02 & Mục 8.3 IPC Contracts)
+
+_Ngày cập nhật đồng bộ: 26/11/2026_
+
+- **Khởi tạo tuyến tính 1 chiều (Linear Startup State – `src/ui/src/stores/appStateStore.ts`, `src/ui/src/App.tsx`)**:
+  - Singleton `appStateStore` khởi tạo trung thực ở trạng thái `'Processing'` (_"Đang kết nối Ollama..."_) thay vì giả định sớm `'Idle'`, đồng thời `App.tsx` kích hoạt `checkHealth(false)` ngay ở `0ms` khi mount, triệt tiêu hoàn toàn hiện tượng nhấp nháy 3 nhịp (`Sẵn sàng` ➔ `Đang khởi chạy Ollama...` ➔ `Sẵn sàng`).
+- **Khắc phục triệt để deadlock chờ khởi chạy Ollama (`src/ui/src/App.tsx`)**:
+  - Thay thế `useEffect([healthStatus])` (bị dừng chu kỳ khi React bail-out trên cùng giá trị `'starting'`) bằng cơ chế **Recursive Scheduled Polling (`scheduleNextCheck`)**: luôn lên lịch chu kỳ kiểm tra kế tiếp sau mỗi lần `checkHealth` hoàn tất (`0ms` khi mount → `1.200ms` khi `'starting'` → `2.500ms` × 5 lần rồi giãn `15.000ms` khi `'unhealthy'` → `10.000ms` khi `'model_missing'` → `30.000ms` duy trì khi `'healthy'`).
+  - **Timeout Guard `15.000ms`**: nếu trạng thái `'starting'` kéo dài quá 15 giây (vượt quá 10 giây timeout của `OllamaProcessManager`), giao diện tự động thoát sang trạng thái lỗi `'unhealthy'` (_"Không thể tự động kết nối Ollama"_) và mở nút kết nối lại cho người dùng.
+  - **Mở khóa tương tác Header**: cho phép người dùng nhấp trực tiếp vào dòng trạng thái Header ngay cả khi đang ở `'starting'` để kích hoạt kiểm tra lại tức thì (`checkHealth(true)`).
+- **Bổ sung sự kiện đẩy IPC `chat:model:status` (`src/main/index.ts`, `src/preload/index.ts`, `src/preload/types.ts`)**:
+  - Sau khi `ollamaModel.ensureServerRunning()` hoàn tất lúc khởi động ứng dụng, Main Process chủ động kiểm tra `ollamaModel.health()` và phát sự kiện `chat:model:status` (`ChatHealthResponse`) tới toàn bộ cửa sổ Renderer.
+  - Preload expose hàm lắng nghe an toàn `window.api.chat.onModelStatus(callback)` (tự gỡ listener khi unmount), giúp giao diện chuyển sang _"Sẵn sàng hỗ trợ"_ tức thì (`< 10ms`) ngay khi tiến trình nền Ollama mở cổng HTTP mà không phải chờ chu kỳ poll tiếp theo.
+
+---
+
+## 7. Triển khai Tuần 5 (Mốc M3): Cấu hình (FR-07), Hồ sơ cá nhân (FR-08/FR-13), Quyền thao tác Allowlist (FR-10/UC-09/FR-11) & Chọn thời điểm Nhắc hẹn
+
+_Ngày cập nhật đồng bộ: 26/11/2026_
+
+### 7.1. Bảng chọn thời gian Nhắc hẹn linh hoạt trong Công việc (FR-04 / FR-05)
+
+- **Tiện ích thuần `src/ui/src/utils/reminderTiming.ts`**:
+  - Hỗ trợ 5 tùy chọn mốc thời gian nhắc hẹn khi bật công tắc **Nhắc hẹn** trong cả form tạo mới và form sửa công việc (`TasksDrawer.tsx`): **`Đúng hạn`** (`at_due`), **`Trước 15p`** (`before_15m`), **`Trước 30p`** (`before_30m`), **`Trước 1h`** (`before_60m`) và **`Tự chọn`** (`custom`).
+  - Chế độ `Tự chọn` hiển thị riêng một `GlassDateTimePicker` để chọn ngày giờ nhắc bất kỳ (cho phép đặt lịch nhắc ngay cả khi công việc không đặt hạn `dueAt`).
+  - Tự động hiển thị dòng xem trước thời điểm nhắc, kiểm tra hợp lệ tránh mốc quá khứ, tự suy ngược lại đúng preset khi sửa công việc (`detectReminderTimingPreset`), và hiển thị huy hiệu giờ nhắc (`.reminder-scheduled-badge`) trên thẻ công việc.
+
+### 7.2. Quản lý Cấu hình ứng dụng có kiểm tra giá trị, Giao diện Sáng/Tối & Chế độ Avatar (FR-07 / UC-07 / FR-12)
+
+- **Core & Adapter**:
+  - `src/core/models/AppSettings.ts`: Định nghĩa `ThemeMode` (`'dark' | 'light'`), `AvatarMode` (`'animated' | 'static' | 'off'`), `DEFAULT_APP_SETTINGS`, `SUGGESTED_MODELS` và các hàm kiểm tra hợp lệ (`isValidThemeMode`, `isValidAvatarMode`, `isValidModelName`).
+  - `src/core/ports/SettingsRepository.ts`, `src/core/services/SettingsService.ts`, `src/adapters/db/SqliteSettingsRepository.ts`: Lưu trữ khóa–giá trị trong bảng `settings` qua transaction (`app_theme`, `ai_model`, `chat_persistence`, `avatar_mode`), kiểm tra miền giá trị trước khi ghi (`ValidationError`) và tự fallback an toàn về mặc định nếu giá trị DB cũ bị sai lệch.
+  - **Đổi mô hình Ollama động**: Mở rộng `ChatModel` và `OllamaChatModel` với `getModel()`, `setModel()` và `listModels()` (lấy danh sách từ `/api/tags`). Đổi mô hình từ `SettingsDrawer` áp dụng tức thì không cần khởi động lại app và kích hoạt kiểm tra lại `health()`.
+- **Giao diện (`SettingsDrawer.tsx`, `tokens.css`, `CharacterStage.tsx`)**:
+  - Bổ sung hệ biến `:root[data-theme='light']` (**Matte Daylight Glass**) trong `tokens.css` đạt tương phản WCAG AA+ trên toàn bộ khung chat, drawer, popover và modal.
+  - `CharacterStage.tsx` hỗ trợ đủ 3 chế độ: `animated` (Dual Video Seamless Loop), `static` (dừng video và hiển thị ảnh tĩnh `ava.jpg`) và `off` (ẩn sân khấu, khung chat mở rộng `100%`).
+  - Công tắc `chatPersistence` trong `SettingsDrawer` đồng bộ 2 chiều qua khóa `'chat_persistence'` với Drop-up ở thanh soạn tin nhắn.
+
+### 7.3. Hồ sơ cá nhân khóa–giá trị, Đưa vào Prompt dạng dữ liệu & Mở rộng `profile_items` (FR-08 / UC-08 / mở rộng FR-13)
+
+- **Migration `migrations/003_expand_profile_memory.sql`**:
+  - Mở rộng bảng `profile_items` (giữ nguyên dữ liệu cũ qua cơ chế tạo bảng mới và đổi tên trong transaction), bổ sung các cột `source` (`'user' | 'inferred'`), `category` (`'general' | 'preference' | 'work' | 'fact'`), `created_at`, `updated_at` và trigger `trg_profile_items_updated_at` làm điểm mở rộng cho bộ nhớ dài hạn `FR-13`.
+- **Service & Prompt Isolation**:
+  - `ProfileRepository` (`src/core/ports/ProfileRepository.ts`), `SqliteProfileRepository` (`src/adapters/db/SqliteProfileRepository.ts`), `ProfileService` (`src/core/services/ProfileService.ts`): Hỗ trợ thêm/sửa theo khóa, bật/tắt từng mục, xóa từng mục và **Xóa toàn bộ** (`clearAll()` kèm `ConfirmModal` trên UI).
+  - `ProfileService.buildPromptDataBlock()` tuần tự hóa các mục đang bật thành JSON bên trong thẻ `<user_profile_data>...</user_profile_data>` kèm chỉ dẫn chỉ coi là dữ liệu tham khảo (ngăn prompt injection).
+  - `ChatService` nạp động khối `<user_profile_data>` ở mỗi lượt gửi/stream, bảo đảm mục đã tắt hoặc đã xóa **không còn xuất hiện trong prompt**.
+
+### 7.4. `allowlist.json`, `ActionRegistry`, `PermissionGuard`, `WindowsLauncher` & Xác nhận mở lần đầu (FR-10 / UC-09 / mở rộng FR-11)
+
+- **Điểm mở rộng `ActionRegistry` (`src/core/models/SystemAction.ts`, `src/core/services/ActionRegistry.ts`)**: Đăng ký danh mục hành động kèm mức rủi ro (`low | medium | high`) và yêu cầu xác nhận cho `FR-11` (`create_task`, `set_reminder`, `open_url`, `open_app`).
+- **Tệp `allowlist.json` & Sửa từ UI**:
+  - Khởi tạo bản mẫu tại `resources/allowlist.json`; `JsonAllowlistRepository` (`src/adapters/fs/JsonAllowlistRepository.ts`) tự sao chép sang `app.getPath('userData')/allowlist.json` và ghi nguyên tử (`.tmp` → `rename`) giúp chỉnh sửa bền vững từ Tab **Quyền** trong `SettingsDrawer.tsx`.
+- **Thực thi an toàn (`WindowsLauncher.ts`) & Kiểm soát quyền (`PermissionGuard.ts`)**:
+  - `Allowlist.ts` & `WindowsLauncher.ts`: Website chỉ chấp nhận giao thức `https://` (`shell.openExternal`); ứng dụng chỉ chấp nhận tệp `.exe`, cấm ký tự điều khiển shell và gọi qua `child_process.execFile(..., { shell: false })`. Siết chặt `setWindowOpenHandler` trong `src/main/index.ts` chỉ mở URL `https:`.
+  - `PermissionGuard.ts`: Từ chối mọi mục ngoài allowlist, mục đang tắt hoặc đích không an toàn; lần đầu mở mục hợp lệ trả `needs_confirmation` để hiển thị hộp thoại xác nhận (`ConfirmModal`) ghi rõ tên mục + đích thực tế (`https://...` / `.exe`); sau khi xác nhận sẽ lưu vào khóa `'confirmed_allowlist_targets'` để mở thẳng ở các lần sau (và tự động xóa ghi nhớ nếu đích trong allowlist bị chỉnh sửa).
+
+### 7.5. Bổ sung IPC Channels & Preload Contracts (Tuần 5)
+
+- **Settings IPC (`src/adapters/ipc/settings.ipc.ts`)**: `settings:get`, `settings:update`, `settings:reset`, `settings:models`, sự kiện `settings:updated`.
+- **Profile IPC (`src/adapters/ipc/profile.ipc.ts`)**: `profile:list`, `profile:upsert`, `profile:toggle`, `profile:delete`, `profile:clear`, sự kiện `profile:updated`.
+- **Permissions IPC (`src/adapters/ipc/permissions.ipc.ts`)**: `permissions:allowlist:list`, `permissions:allowlist:upsert`, `permissions:allowlist:delete`, `permissions:allowlist:reset-confirmations`, `permissions:open`, `permissions:confirm-open`, sự kiện `permissions:confirm-request`, `permissions:updated`.
+- **Preload (`src/preload/types.ts`, `src/preload/index.ts`)**: Mở rộng `window.api.settings`, `window.api.profile`, `window.api.permissions`.
+- **Kiểm thử Mốc M3**: Toàn bộ `27` file test (`135` tests) trong Vitest đạt `100%` PASS, `npm run typecheck` và `npm run lint` đạt `0` lỗi / `0` cảnh báo.

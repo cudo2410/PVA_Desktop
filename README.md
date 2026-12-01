@@ -65,7 +65,7 @@ Các điểm nổi bật về mặt kỹ thuật:
   - Thay avatar PVA bằng hình ảnh chính thức tại `resources/ava.jpg`.
   - Tối giản Header: tự động ẩn trạng thái "Ollama sẵn sàng" khi kết nối tốt và ẩn nhãn model `qwen3.1`.
 - **Tầng giao tiếp liên tiến trình an toàn (IPC & Preload):**
-  - Đăng ký các kênh IPC trong Main Process: `chat:send` (gửi tin nhắn) và `chat:health` (kiểm tra trạng thái Ollama) kèm kiểm tra xác thực dữ liệu đầu vào.
+  - Đăng ký các kênh IPC trong Main Process: `chat:send`, `chat:stream:*`, `chat:health` (kiểm tra trạng thái Ollama), `chat:model:start` (khởi chạy lại Ollama) và sự kiện đẩy `chat:model:status` (thông báo tức thì khi tiến trình Ollama nền sẵn sàng), kết hợp cơ chế **Recursive Scheduled Polling + Timeout Guard 15s** trên giao diện giúp đồng bộ trạng thái thời gian thực không bao giờ bị kẹt ở màn chờ khởi chạy.
   - Bắt lỗi an toàn tại IPC Adapter, không bao giờ để lộ raw error hay exception stack trace ra ngoài Renderer.
   - Cấu hình Electron an toàn: `sandbox: true`, `contextIsolation: true`, `nodeIntegration: false`.
   - Cầu nối Preload an toàn: Định nghĩa Single Source of Truth tại `src/preload/types.ts`. Expose duy nhất đối tượng `window.api.chat` qua `contextBridge`, tuyệt đối không để lộ `ipcRenderer` thô.
@@ -83,7 +83,18 @@ Các điểm nổi bật về mặt kỹ thuật:
 
 ### Đang phát triển
 
-- **Quản lý công việc & Nhắc nhở (Tuần 4 – Task & Reminder Management):** Triển khai `TaskService`, `SqliteTaskRepository`, `ReminderService`, `InAppScheduler`, `RuleRouter` và giao diện theo dõi công việc.
+- **Giọng nói & Giao diện Avatar (Tuần 6):** Tích hợp tùy chọn TTS bằng Microsoft An (theo quyết định Cổng G1) và liên kết đầy đủ trạng thái.
+
+### Đã hoàn thành Mốc M3 (Tuần 5 – Cấu hình, Hồ sơ & Quyền thao tác)
+
+- **Bảng chọn thời điểm Nhắc hẹn linh hoạt (`TasksDrawer`, `reminderTiming.ts`):** Khi bật công tắc **Nhắc hẹn**, cho phép chọn nhanh **`Đúng hạn`**, **`Trước 15p`**, **`Trước 30p`**, **`Trước 1h`** hoặc **`Tự chọn`** ngày giờ riêng.
+- **Màn hình Cấu hình có kiểm tra giá trị (`SettingsDrawer`, `SettingsService`, `SqliteSettingsRepository`):** Đổi giao diện **Sáng / Tối** (Matte Daylight Glass), chọn mô hình AI **Ollama** động (`getModel`/`setModel`/`listModels`), công tắc lưu lịch sử hội thoại đồng bộ 2 chiều với Composer, chế độ hiển thị Avatar (`Hoạt ảnh` / `Ảnh tĩnh` / `Tắt`) và khôi phục mặc định (`FR-07`, `UC-07`).
+- **Hồ sơ cá nhân & Điểm mở rộng bộ nhớ dài hạn (`ProfileService`, `SqliteProfileRepository`, `migrations/003_expand_profile_memory.sql`):** Quản lý khóa–giá trị kèm danh mục, công tắc bật/tắt từng mục, nút **Xóa toàn bộ** có xác nhận, đóng gói vào prompt dưới dạng thẻ dữ liệu `<user_profile_data>` chống prompt injection; mục đã xóa/tắt biến mất ngay khỏi prompt (`FR-08`, `UC-08`, `FR-13`).
+- **`allowlist.json`, `ActionRegistry`, `PermissionGuard`, `WindowsLauncher` & Xác nhận mở lần đầu (`FR-10`, `UC-09`, `FR-11`):**
+  - Mẫu `resources/allowlist.json` sao chép sang `userData/allowlist.json` và sửa trực tiếp trên giao diện (`JsonAllowlistRepository`).
+  - `WindowsLauncher` chỉ mở website `https://` qua `shell.openExternal` và chỉ khởi chạy ứng dụng `.exe` bằng `execFile` với `shell: false`.
+  - `PermissionGuard` từ chối mọi mục ngoài allowlist; yêu cầu xác nhận khi mở lần đầu qua `ConfirmModal` hiển thị đích thực tế và ghi nhớ mục đã xác nhận; định nghĩa `ActionRegistry` kèm mức rủi ro sẵn sàng cho `FR-11`.
+- **Kiểm thử tự động Mốc M3:** `27` file test (`135` tests) PASS 100%, `npm run typecheck` và `npm run lint` đạt `0` lỗi.
 
 ### Đã hoàn thành Cổng kiểm định G1 (Tuần 3 – Mốc M2)
 
@@ -186,8 +197,12 @@ flowchart TD
 ```text
 .
 ├── migrations/                         # Các file SQL migration đánh số thứ tự
-│   └── 001_initial_schema.sql          # Migration 001 tạo 7 bảng chuẩn SRS v2.1
+│   ├── 001_initial_schema.sql          # Migration 001 tạo 7 bảng chuẩn SRS v2.1
+│   ├── 002_add_recurrence.sql          # Migration 002 bổ sung lặp lại cho tasks & reminders
+│   └── 003_expand_profile_memory.sql   # Migration 003 mở rộng profile_items cho bộ nhớ dài hạn
 ├── resources/                          # Tài nguyên tĩnh không qua đóng gói của Vite
+│   ├── allowlist.json                  # Danh sách ứng dụng (.exe) & website (https) mẫu được phép mở
+│   ├── ava.jpg                         # Ảnh đại diện trợ lý ảo Asada Sinon
 │   └── icon.png                        # Icon ứng dụng
 ├── scripts/                            # Công cụ hỗ trợ kiểm thử & vận hành
 │   └── test_chat_integration.ts        # Kịch bản kiểm thử tích hợp thực tế với Ollama
@@ -404,6 +419,12 @@ Các file sau khi đóng gói sẽ được tạo ra tại thư mục `dist/`.
   - [x] Icon khay hệ thống (`TrayManager`), thu xuống khay khi đóng cửa sổ và thông báo Windows (`WindowsNotifier` + `app.setAppUserModelId('com.pva.desktop')`) + `ReminderToast` trong app.
   - [x] Triển khai điểm mở rộng `IntentRouter`, `VietnameseTimeParser` và `RuleRouter` v1 (đạt 100% trên bộ 32 câu mẫu tiếng Việt, FR-16).
   - [x] Đóng gói thử lần 1 bằng `electron-builder` tạo bộ cài Windows `.exe` (`dist/pva-desktop-1.0.0-setup.exe` & `dist/win-unpacked/PVA.exe`).
+- [x] **Cấu hình, Hồ sơ cá nhân, Quyền thao tác & Nhắc hẹn linh hoạt (Tuần 5 – Mốc M3)**
+  - [x] Bảng chọn thời gian **Nhắc hẹn** (`Đúng hạn`, `Trước 15p`, `Trước 30p`, `Trước 1h`, `Tự chọn`) trong `TasksDrawer` (`reminderTiming.ts`).
+  - [x] `SettingsService`, `SqliteSettingsRepository`, kênh IPC `settings:*` và Tab Cấu hình trong `SettingsDrawer` (Sáng/Tối, đổi model Ollama, lưu lịch sử, chế độ Avatar `Hoạt ảnh`/`Ảnh tĩnh`/`Tắt`) đạt chuẩn FR-07.
+  - [x] Migration 003 mở rộng `profile_items`, `ProfileService`, `SqliteProfileRepository`, đóng gói `<user_profile_data>` vào prompt và nút **Xóa toàn bộ** (FR-08 / FR-13).
+  - [x] `resources/allowlist.json`, `JsonAllowlistRepository`, `ActionRegistry`, `PermissionGuard`, `WindowsLauncher` (`execFile` `shell: false`, chỉ mở `https:`), xác nhận mở lần đầu có ghi nhớ (FR-10 / UC-09 / FR-11).
+  - [x] Unit test cho `RuleRouter`, `PermissionGuard`, `ActionRegistry`, `WindowsLauncher`, `SettingsService`, `ProfileService`, `ChatService` và `reminderTiming` (27 file / 135 tests PASS).
 
 ---
 

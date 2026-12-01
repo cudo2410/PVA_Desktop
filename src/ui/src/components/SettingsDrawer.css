@@ -1,0 +1,362 @@
+/* Settings Drawer — Matte Gravity Glass (Đồng bộ shell, radius & animation với TasksDrawer) */
+
+.settings-drawer {
+  position: fixed;
+  top: var(--gravity-gap);
+  right: var(--gravity-gap);
+  bottom: var(--gravity-gap);
+  width: var(--drawer-width);
+  max-width: calc(100vw - 2 * var(--gravity-gap));
+  background-color: var(--glass-bg-solid);
+  border: 1px solid var(--glass-border-strong);
+  border-radius: var(--radius-panel);
+  box-shadow: var(--shadow-lg), var(--glass-highlight);
+  z-index: 90;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  animation: slideInDrawerRight 240ms var(--ease-standard) forwards;
+  will-change: transform, opacity;
+}
+
+@supports (backdrop-filter: blur(1px)) {
+  .settings-drawer {
+    background-color: var(--glass-bg-drawer);
+    background-image: var(--matte-noise-image);
+    backdrop-filter: var(--glass-blur);
+    -webkit-backdrop-filter: var(--glass-blur);
+  }
+}
+
+.settings-drawer.closing {
+  animation: slideOutDrawerRight 190ms var(--ease-exit) forwards;
+}
+
+/* Tab bar 3 mục: Cấu hình · Hồ sơ · Quyền thao tác */
+.settings-tabs {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  padding: 8px var(--drawer-pad-x);
+  border-bottom: 1px solid var(--glass-divider);
+  background: var(--glass-bg-subtle);
+  flex-shrink: 0;
+}
+
+.settings-tab-btn {
+  flex: 1;
+  height: 32px;
+  padding: 0 10px;
+  border-radius: var(--radius-control);
+  border: 1px solid transparent;
+  background: transparent;
+  color: var(--color-text-muted);
+  font-size: var(--font-size-xs);
+  font-weight: var(--font-weight-semibold);
+  cursor: pointer;
+  white-space: nowrap;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  transition:
+    background-color var(--duration-fast) ease,
+    border-color var(--duration-fast) ease,
+    color var(--duration-fast) ease;
+}
+
+.settings-tab-btn:hover {
+  background: var(--glass-bg-subtle);
+  color: var(--color-text-primary);
+}
+
+.settings-tab-btn.is-active {
+  background: var(--color-accent-subtle);
+  border-color: var(--color-accent-border);
+  color: var(--color-accent-mint);
+}
+
+.settings-scroll-body {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  padding: 14px var(--drawer-pad-x) 20px;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  scrollbar-width: none;
+  -ms-overflow-style: none;
+}
+
+.settings-scroll-body::-webkit-scrollbar {
+  display: none;
+  width: 0;
+  height: 0;
+}
+
+.settings-section-card {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 12px 13px;
+  border-radius: var(--radius-card);
+  background: var(--glass-bg-elevated);
+  border: 1px solid var(--glass-border);
+  box-shadow: var(--glass-highlight);
+}
+
+.settings-section-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.settings-section-title {
+  font-size: var(--font-size-base);
+  font-weight: var(--font-weight-semibold);
+  color: var(--color-text-primary);
+  margin: 0;
+}
+
+.settings-section-desc {
+  font-size: var(--font-size-xs);
+  color: var(--color-text-muted);
+  line-height: 1.45;
+  margin: 0;
+}
+
+/* Segmented control cho Theme & Avatar Mode */
+.settings-segmented {
+  display: grid;
+  grid-auto-flow: column;
+  grid-auto-columns: 1fr;
+  gap: 4px;
+  padding: 4px;
+  border-radius: var(--radius-control);
+  background: var(--glass-bg-subtle);
+  border: 1px solid var(--glass-border);
+}
+
+.settings-segment-btn {
+  height: 30px;
+  padding: 0 10px;
+  border: 1px solid transparent;
+  border-radius: var(--radius-micro);
+  background: transparent;
+  color: var(--color-text-secondary);
+  font-size: var(--font-size-xs);
+  font-weight: var(--font-weight-medium);
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  transition:
+    background-color var(--duration-fast) ease,
+    border-color var(--duration-fast) ease,
+    color var(--duration-fast) ease;
+}
+
+.settings-segment-btn:hover {
+  color: var(--color-text-primary);
+}
+
+.settings-segment-btn.is-active {
+  background: var(--color-accent-subtle-strong);
+  border-color: var(--color-accent-border);
+  color: var(--color-accent-mint);
+  font-weight: var(--font-weight-semibold);
+}
+
+.settings-model-custom-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.settings-model-custom-row .glass-input {
+  flex: 1;
+  min-width: 0;
+}
+
+.settings-secondary-btn {
+  height: clamp(32px, 4.4vh, 36px);
+  padding: 0 12px;
+  border-radius: var(--radius-control);
+  border: 1px solid var(--glass-border-strong);
+  background: var(--glass-bg-subtle);
+  color: var(--color-text-secondary);
+  font-size: var(--font-size-xs);
+  font-weight: var(--font-weight-semibold);
+  cursor: pointer;
+  white-space: nowrap;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  transition:
+    background-color var(--duration-fast) ease,
+    border-color var(--duration-fast) ease,
+    color var(--duration-fast) ease;
+}
+
+.settings-secondary-btn:hover {
+  background: var(--glass-bg-hover);
+  color: var(--color-text-primary);
+}
+
+.settings-secondary-btn.danger {
+  color: var(--color-danger-text);
+  border-color: var(--color-danger-border);
+  background: var(--color-danger-subtle);
+}
+
+.settings-secondary-btn.danger:hover {
+  filter: brightness(1.06);
+}
+
+.settings-feedback-banner {
+  padding: 8px 11px;
+  border-radius: var(--radius-control);
+  font-size: var(--font-size-xs);
+  line-height: 1.4;
+}
+
+.settings-feedback-banner.is-success {
+  background: var(--color-success-subtle);
+  border: 1px solid var(--color-success-border);
+  color: var(--color-success-text);
+}
+
+.settings-feedback-banner.is-error {
+  background: var(--color-danger-subtle);
+  border: 1px solid var(--color-danger-border);
+  color: var(--color-danger-text);
+}
+
+.settings-footer-actions {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding-top: 4px;
+}
+
+/* Profile & Allowlist Lists */
+.settings-form-stack {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.settings-form-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.settings-form-row > .glass-input {
+  flex: 1;
+  min-width: 0;
+}
+
+.settings-items-list {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.settings-item-card {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 10px 12px;
+  border-radius: var(--radius-card);
+  background: var(--glass-bg-elevated);
+  border: 1px solid var(--glass-border);
+  box-shadow: var(--glass-highlight);
+}
+
+.settings-item-card.is-disabled {
+  opacity: 0.62;
+}
+
+.settings-item-top {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.settings-item-main {
+  flex: 1;
+  min-width: 0;
+}
+
+.settings-item-key {
+  font-size: var(--font-size-sm);
+  font-weight: var(--font-weight-semibold);
+  color: var(--color-text-primary);
+  word-break: break-word;
+}
+
+.settings-item-value {
+  font-size: var(--font-size-xs);
+  color: var(--color-text-secondary);
+  line-height: 1.45;
+  margin-top: 2px;
+  word-break: break-word;
+}
+
+.settings-item-meta {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.settings-meta-badge {
+  font-size: var(--font-size-xs);
+  font-weight: var(--font-weight-medium);
+  padding: 2px 8px;
+  border-radius: var(--radius-pill);
+  background: var(--glass-bg-subtle);
+  border: 1px solid var(--glass-border);
+  color: var(--color-text-muted);
+}
+
+.settings-meta-badge.is-confirmed {
+  background: var(--color-success-subtle);
+  border-color: var(--color-success-border);
+  color: var(--color-success-text);
+}
+
+.settings-meta-badge.is-pending {
+  background: var(--color-warning-subtle);
+  border-color: var(--color-warning-border);
+  color: var(--color-warning-text);
+}
+
+.settings-item-actions {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  flex-shrink: 0;
+}
+
+@media (max-width: 520px) {
+  .settings-drawer {
+    inset: 0;
+    width: 100vw;
+    max-width: 100vw;
+    border-radius: 0;
+    border: none;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .settings-drawer,
+  .settings-drawer.closing {
+    animation: none;
+  }
+}

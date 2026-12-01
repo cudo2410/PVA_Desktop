@@ -75,7 +75,11 @@ function resolveStandardErrorCode(err: unknown): { code: StandardErrorCode; mess
   }
 }
 
-export function registerChatIpc(chatService: ChatService): void {
+export interface RegisterChatIpcOptions {
+  onPersistenceChanged?: (enabled: boolean) => void | Promise<void>
+}
+
+export function registerChatIpc(chatService: ChatService, options?: RegisterChatIpcOptions): void {
   const activeStreams = new Map<string, AbortController>()
 
   ipcMain.on(
@@ -226,7 +230,9 @@ export function registerChatIpc(chatService: ChatService): void {
 
   ipcMain.handle('chat:history:set-persistence', async (_, enabled: unknown) => {
     try {
-      await chatService.setPersistenceEnabled(Boolean(enabled))
+      const nextVal = Boolean(enabled)
+      await chatService.setPersistenceEnabled(nextVal)
+      await options?.onPersistenceChanged?.(nextVal)
       return { success: true }
     } catch (err: unknown) {
       const { code, message } = resolveStandardErrorCode(err)

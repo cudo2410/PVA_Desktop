@@ -3,6 +3,10 @@ import type { PvaApi, ChatStreamCallbacks, ChatHealthResponse } from './types'
 import type { CreateTaskInput, TaskListOptions, UpdateTaskInput } from '../core/models/Task'
 import type { CreateReminderInput, ReminderStateFilter } from '../core/models/Reminder'
 import type { NotificationPayload } from '../core/ports/Notifier'
+import type { AppSettings, UpdateAppSettingsInput } from '../core/models/AppSettings'
+import type { UpsertProfileItemInput } from '../core/models/ProfileItem'
+import type { UpsertAllowlistEntryInput } from '../core/models/Allowlist'
+import type { PendingOpenConfirmation } from '../core/services/ChatService'
 
 export type * from './types'
 
@@ -148,6 +152,65 @@ const api: PvaApi = {
     },
     setOverlayMouseIgnore: (ignore: boolean) => {
       ipcRenderer.send('reminders:overlay-mouse', ignore)
+    }
+  },
+  settings: {
+    get: () => ipcRenderer.invoke('settings:get'),
+    update: (input: UpdateAppSettingsInput) => ipcRenderer.invoke('settings:update', input),
+    reset: () => ipcRenderer.invoke('settings:reset'),
+    listModels: () => ipcRenderer.invoke('settings:models'),
+    onUpdated: (callback: (settings: AppSettings) => void) => {
+      const handler = (_: unknown, settings: AppSettings): void => {
+        if (settings && typeof settings === 'object') {
+          callback(settings)
+        }
+      }
+      ipcRenderer.on('settings:updated', handler)
+      return () => {
+        ipcRenderer.removeListener('settings:updated', handler)
+      }
+    }
+  },
+  profile: {
+    list: () => ipcRenderer.invoke('profile:list'),
+    upsert: (input: UpsertProfileItemInput) => ipcRenderer.invoke('profile:upsert', input),
+    toggle: (id: number, enabled?: boolean) => ipcRenderer.invoke('profile:toggle', id, enabled),
+    delete: (id: number) => ipcRenderer.invoke('profile:delete', id),
+    clear: () => ipcRenderer.invoke('profile:clear'),
+    onUpdated: (callback: () => void) => {
+      const handler = (): void => callback()
+      ipcRenderer.on('profile:updated', handler)
+      return () => {
+        ipcRenderer.removeListener('profile:updated', handler)
+      }
+    }
+  },
+  permissions: {
+    listAllowlist: () => ipcRenderer.invoke('permissions:allowlist:list'),
+    upsertAllowlist: (input: UpsertAllowlistEntryInput) =>
+      ipcRenderer.invoke('permissions:allowlist:upsert', input),
+    deleteAllowlist: (id: string) => ipcRenderer.invoke('permissions:allowlist:delete', id),
+    resetConfirmations: () => ipcRenderer.invoke('permissions:allowlist:reset-confirmations'),
+    requestOpen: (targetQuery: string) => ipcRenderer.invoke('permissions:open', targetQuery),
+    confirmOpen: (entryId: string, remember = true) =>
+      ipcRenderer.invoke('permissions:confirm-open', entryId, remember),
+    onConfirmRequest: (callback: (payload: PendingOpenConfirmation) => void) => {
+      const handler = (_: unknown, payload: PendingOpenConfirmation): void => {
+        if (payload && typeof payload === 'object' && payload.entry) {
+          callback(payload)
+        }
+      }
+      ipcRenderer.on('permissions:confirm-request', handler)
+      return () => {
+        ipcRenderer.removeListener('permissions:confirm-request', handler)
+      }
+    },
+    onUpdated: (callback: () => void) => {
+      const handler = (): void => callback()
+      ipcRenderer.on('permissions:updated', handler)
+      return () => {
+        ipcRenderer.removeListener('permissions:updated', handler)
+      }
     }
   },
   window: {

@@ -8,11 +8,11 @@ export class AppStateStore {
   private currentStatus: AppStatusInfo
   private readonly listeners = new Set<() => void>()
 
-  constructor(initialState: AppState = 'Idle') {
+  constructor(initialState: AppState = 'Idle', initialDetail?: string) {
     this.currentStatus = {
       state: initialState,
       label: STATE_LABELS[initialState],
-      detail: STATE_SUBTITLES[initialState],
+      detail: initialDetail || STATE_SUBTITLES[initialState],
       updatedAt: Date.now()
     }
   }
@@ -67,7 +67,7 @@ export class AppStateStore {
   }
 }
 
-export const appStateStore = new AppStateStore('Idle')
+export const appStateStore = new AppStateStore('Processing', 'Đang kết nối Ollama...')
 
 export function useAppState(): [AppStatusInfo, AppStateStore] {
   const status = useSyncExternalStore(

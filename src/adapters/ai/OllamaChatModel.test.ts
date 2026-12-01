@@ -290,4 +290,21 @@ describe('OllamaChatModel Adapter', () => {
     expect(health.ok).toBe(false)
     expect(health.status).toBe('starting')
   })
+
+  it('cho phép đọc, đổi mô hình động và liệt kê danh sách mô hình từ Ollama', async () => {
+    const model = new OllamaChatModel({ model: 'qwen3:1.7b' })
+    expect(model.getModel()).toBe('qwen3:1.7b')
+
+    model.setModel('qwen3:4b')
+    expect(model.getModel()).toBe('qwen3:4b')
+
+    global.fetch = vi.fn().mockResolvedValue({
+      ok: true,
+      status: 200,
+      json: async () => ({ models: [{ name: 'qwen3:1.7b' }, { name: 'gemma3:4b' }] })
+    } as unknown as Response)
+
+    const list = await model.listModels()
+    expect(list).toEqual(['qwen3:1.7b', 'gemma3:4b'])
+  })
 })

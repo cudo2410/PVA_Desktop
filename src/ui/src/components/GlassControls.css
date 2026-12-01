@@ -161,7 +161,7 @@
 
 @supports (backdrop-filter: blur(1px)) {
   .glass-select-popover {
-    background-color: rgba(16, 25, 33, 0.95);
+    background-color: var(--glass-bg-popover);
     background-image: var(--matte-noise-image);
     backdrop-filter: var(--glass-blur);
     -webkit-backdrop-filter: var(--glass-blur);
@@ -367,20 +367,18 @@
 
 @supports (backdrop-filter: blur(1px)) {
   .glass-dt-popover {
-    background-color: rgba(14, 22, 29, 0.56);
+    background-color: var(--glass-bg-popover-translucent);
     background-image: var(--matte-noise-image);
     backdrop-filter: blur(22px) saturate(165%);
     -webkit-backdrop-filter: blur(22px) saturate(165%);
-    border-color: rgba(186, 230, 214, 0.24);
-    box-shadow:
-      0 20px 50px rgba(0, 0, 0, 0.48),
-      inset 0 1px 0 rgba(255, 255, 255, 0.14);
+    border-color: var(--glass-border-strong);
+    box-shadow: var(--shadow-lg), var(--glass-highlight);
   }
 
   .glass-dt-popover .glass-dt-preset-btn,
   .glass-dt-popover .glass-dt-nav-btn,
   .glass-dt-popover .glass-dt-stepper {
-    background: rgba(19, 30, 39, 0.48);
+    background: var(--glass-bg-elevated);
   }
 }
 

@@ -1,12 +1,20 @@
 import React, { useEffect, useRef, useState } from 'react'
 import sinonVideo from '../assets/video.mp4'
+import avaImg from '../assets/ava.jpg'
 import type { AppStatusInfo } from '../../../core/models/AppStatus'
+import type { AvatarMode } from '../../../core/models/AppSettings'
 
 interface CharacterStageProps {
   status: AppStatusInfo
+  avatarMode?: AvatarMode
+  staticAvatarSrc?: string
 }
 
-const CharacterStageInner: React.FC<CharacterStageProps> = ({ status }) => {
+const CharacterStageInner: React.FC<CharacterStageProps> = ({
+  status,
+  avatarMode = 'animated',
+  staticAvatarSrc = avaImg
+}) => {
   const videoRefA = useRef<HTMLVideoElement | null>(null)
   const videoRefB = useRef<HTMLVideoElement | null>(null)
   const [activeVideo, setActiveVideo] = useState<'A' | 'B'>('A')
@@ -16,10 +24,15 @@ const CharacterStageInner: React.FC<CharacterStageProps> = ({ status }) => {
   const crossfadeTriggeredRef = useRef<boolean>(false)
   const flashTimeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null)
 
-  // Chạy 1 lần khi mount: chỉ giữ 1 bộ giải mã chạy ở trạng thái ổn định, tự phục hồi khi mở lại từ khay hệ thống
+  // Chạy 1 lần khi mount hoặc khi avatarMode quay lại animated: chỉ giữ 1 bộ giải mã chạy ở trạng thái ổn định
   useEffect(() => {
     const vidA = videoRefA.current
     const vidB = videoRefB.current
+    if (avatarMode !== 'animated') {
+      if (vidA && !vidA.paused) vidA.pause()
+      if (vidB && !vidB.paused) vidB.pause()
+      return
+    }
     if (!vidA || !vidB) return
 
     const ensurePlaying = (video: HTMLVideoElement): void => {
@@ -138,9 +151,26 @@ const CharacterStageInner: React.FC<CharacterStageProps> = ({ status }) => {
       vidB.removeEventListener('error', recoverB)
       vidB.removeEventListener('ended', recoverB)
     }
-  }, [])
+  }, [avatarMode])
+
+  if (avatarMode === 'off') {
+    return null
+  }
 
   const isInteracting = status.state === 'Listening' || status.state === 'Speaking'
+
+  if (avatarMode === 'static') {
+    return (
+      <div
+        className={`character-stage is-static ${isInteracting ? 'is-interacting' : ''}`}
+        aria-hidden="true"
+      >
+        <img src={staticAvatarSrc} alt="Asada Sinon" className="character-static-image" />
+        <div className="stage-vignette" />
+        <div className="stage-ambient-glow" />
+      </div>
+    )
+  }
 
   return (
     <div
@@ -178,5 +208,8 @@ const CharacterStageInner: React.FC<CharacterStageProps> = ({ status }) => {
 
 export const CharacterStage = React.memo(
   CharacterStageInner,
-  (prev, next) => prev.status.state === next.status.state
+  (prev, next) =>
+    prev.status.state === next.status.state &&
+    prev.avatarMode === next.avatarMode &&
+    prev.staticAvatarSrc === next.staticAvatarSrc
 )

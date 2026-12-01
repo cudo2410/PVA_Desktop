@@ -10,6 +10,14 @@ describe('AppStateStore (Nhiệm vụ 6)', () => {
     expect(snapshot.detail).toContain('Sẵn sàng')
   })
 
+  it('hỗ trợ khởi tạo tuyến tính với trạng thái và mô tả tùy chỉnh (chống nháy Sẵn sàng giả lúc mở app)', () => {
+    const store = new AppStateStore('Processing', 'Đang kết nối Ollama...')
+    const snapshot = store.getSnapshot()
+    expect(snapshot.state).toBe('Processing')
+    expect(snapshot.label).toBe('Đang xử lý...')
+    expect(snapshot.detail).toBe('Đang kết nối Ollama...')
+  })
+
   it('chuyển đổi chính xác qua 5 trạng thái: Idle, Listening, Processing, Speaking, Error', () => {
     const store = new AppStateStore()
 

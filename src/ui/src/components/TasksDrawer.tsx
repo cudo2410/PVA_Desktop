@@ -9,6 +9,13 @@ import { ConfirmModal } from './ConfirmModal'
 import { GlassDateTimePicker } from './GlassDateTimePicker'
 import { GlassSelect } from './GlassSelect'
 import type { GlassSelectOption } from './GlassSelect'
+import {
+  REMINDER_TIMING_OPTIONS,
+  detectReminderTimingPreset,
+  formatReminderOffsetBadge,
+  resolveReminderIso
+} from '../utils/reminderTiming'
+import type { ReminderTimingPreset } from '../utils/reminderTiming'
 import './TasksDrawer.css'
 
 export type UnifiedFilter = 'all' | 'open' | 'done' | 'with_reminder' | 'missed'
@@ -44,10 +51,6 @@ function formatDateTimeShort(iso: string | null): string {
     month: '2-digit',
     year: 'numeric'
   })
-}
-
-function isFutureIso(iso: string): boolean {
-  return Date.parse(iso) > Date.now()
 }
 
 function getReminderStateLabel(state: ReminderState): string {
@@ -109,6 +112,85 @@ const FilterIcon = (): React.JSX.Element => (
   </svg>
 )
 
+interface ReminderTimingPanelProps {
+  preset: ReminderTimingPreset
+  dueAtIso: string | null
+  customRemindAtIso: string | null
+  nowMs: number
+  compact?: boolean
+  onPresetChange: (preset: ReminderTimingPreset) => void
+  onCustomChange: (iso: string | null) => void
+}
+
+function ReminderTimingPanel({
+  preset,
+  dueAtIso,
+  customRemindAtIso,
+  nowMs,
+  compact = false,
+  onPresetChange,
+  onCustomChange
+}: ReminderTimingPanelProps): React.JSX.Element {
+  const preview = resolveReminderIso({
+    preset,
+    dueAtIso,
+    customRemindAtIso,
+    nowMs
+  })
+
+  return (
+    <div className={`reminder-timing-panel ${compact ? 'is-compact' : ''}`}>
+      <div className="reminder-preset-pills" role="group" aria-label="Chọn thời điểm nhắc hẹn">
+        {REMINDER_TIMING_OPTIONS.map((opt) => (
+          <button
+            key={opt.value}
+            type="button"
+            className={`reminder-preset-pill ${preset === opt.value ? 'is-active' : ''}`}
+            onClick={() => onPresetChange(opt.value)}
+            aria-pressed={preset === opt.value}
+          >
+            {opt.label}
+          </button>
+        ))}
+      </div>
+
+      {preset === 'custom' && (
+        <div className="reminder-custom-picker-row">
+          <GlassDateTimePicker
+            value={customRemindAtIso}
+            onChange={onCustomChange}
+            placeholder="Chọn ngày giờ nhắc cụ thể..."
+            ariaLabel="Chọn ngày giờ nhắc hẹn cụ thể"
+            compact={compact}
+          />
+        </div>
+      )}
+
+      <div className={`reminder-timing-preview ${preview.remindAtIso ? 'is-ready' : 'is-hint'}`}>
+        <svg
+          viewBox="0 0 24 24"
+          width="12"
+          height="12"
+          fill="none"
+          stroke="currentColor"
+          strokeWidth="2"
+          strokeLinecap="round"
+          strokeLinejoin="round"
+          aria-hidden="true"
+        >
+          <path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9" />
+          <path d="M13.73 21a2 2 0 0 1-3.46 0" />
+        </svg>
+        <span>
+          {preview.remindAtIso
+            ? `Nhắc lúc: ${formatDateTimeShort(preview.remindAtIso)}`
+            : preview.error || 'Chọn ngày giờ nhắc hẹn'}
+        </span>
+      </div>
+    </div>
+  )
+}
+
 export function TasksDrawer({
   isOpen,
   onClose,
@@ -128,6 +210,8 @@ export function TasksDrawer({
   const [dueAtIso, setDueAtIso] = useState<string | null>(null)
   const [recurrence, setRecurrence] = useState<RecurrenceRule>('none')
   const [enableReminder, setEnableReminder] = useState(false)
+  const [reminderPreset, setReminderPreset] = useState<ReminderTimingPreset>('at_due')
+  const [customRemindAtIso, setCustomRemindAtIso] = useState<string | null>(null)
   const [formError, setFormError] = useState<string | null>(null)
 
   // State sửa công việc inline
@@ -136,6 +220,8 @@ export function TasksDrawer({
   const [editDueAtIso, setEditDueAtIso] = useState<string | null>(null)
   const [editRecurrence, setEditRecurrence] = useState<RecurrenceRule>('none')
   const [editEnableReminder, setEditEnableReminder] = useState(false)
+  const [editReminderPreset, setEditReminderPreset] = useState<ReminderTimingPreset>('at_due')
+  const [editCustomRemindAtIso, setEditCustomRemindAtIso] = useState<string | null>(null)
   const [editError, setEditError] = useState<string | null>(null)
 
   // State xác nhận xóa
@@ -185,15 +271,18 @@ export function TasksDrawer({
       return
     }
 
+    let resolvedRemindAtIso: string | null = null
     if (enableReminder) {
-      if (!dueAtIso) {
-        setFormError('Vui lòng chọn ngày giờ để đặt nhắc nhở.')
+      const resolved = resolveReminderIso({
+        preset: reminderPreset,
+        dueAtIso,
+        customRemindAtIso
+      })
+      if (!resolved.remindAtIso) {
+        setFormError(resolved.error || 'Thời điểm nhắc hẹn không hợp lệ.')
         return
       }
-      if (Date.parse(dueAtIso) <= Date.now()) {
-        setFormError('Thời điểm nhắc nhở phải ở tương lai.')
-        return
-      }
+      resolvedRemindAtIso = resolved.remindAtIso
     }
 
     setFormError(null)
@@ -205,11 +294,11 @@ export function TasksDrawer({
     })
     if (!createdTask) return
 
-    // 2. Nếu bật "Nhắc đúng giờ" -> lưu riêng bản ghi liên kết vào bảng `reminders` (giữ 2 bảng lịch sử độc lập)
-    if (enableReminder && dueAtIso) {
+    // 2. Nếu bật "Nhắc hẹn" -> lưu riêng bản ghi liên kết vào bảng `reminders` (giữ 2 bảng lịch sử độc lập)
+    if (enableReminder && resolvedRemindAtIso) {
       const remOk = await remindersState.createReminder({
         text: trimmed,
-        remindAt: dueAtIso,
+        remindAt: resolvedRemindAtIso,
         taskId: createdTask.id,
         recurrence
       })
@@ -220,17 +309,22 @@ export function TasksDrawer({
     setDueAtIso(null)
     setRecurrence('none')
     setEnableReminder(false)
+    setReminderPreset('at_due')
+    setCustomRemindAtIso(null)
   }
 
   const startEditTask = (task: Task): void => {
-    const hasScheduledReminder = remindersState.reminders.some(
+    const activeScheduled = remindersState.reminders.find(
       (r) => r.taskId === task.id && r.state === 'scheduled'
     )
+    const detected = detectReminderTimingPreset(task.dueAt, activeScheduled?.remindAt ?? null)
     setEditingTaskId(task.id)
     setEditTitle(task.title)
     setEditDueAtIso(task.dueAt)
     setEditRecurrence(task.recurrence)
-    setEditEnableReminder(hasScheduledReminder)
+    setEditEnableReminder(Boolean(activeScheduled))
+    setEditReminderPreset(detected.preset)
+    setEditCustomRemindAtIso(detected.customRemindAtIso)
     setEditError(null)
     setFormError(null)
     tasksState.clearError()
@@ -243,15 +337,18 @@ export function TasksDrawer({
       return
     }
 
+    let resolvedRemindAtIso: string | null = null
     if (editEnableReminder) {
-      if (!editDueAtIso) {
-        setEditError('Vui lòng chọn ngày giờ để đặt nhắc hẹn.')
+      const resolved = resolveReminderIso({
+        preset: editReminderPreset,
+        dueAtIso: editDueAtIso,
+        customRemindAtIso: editCustomRemindAtIso
+      })
+      if (!resolved.remindAtIso) {
+        setEditError(resolved.error || 'Thời điểm nhắc hẹn không hợp lệ.')
         return
       }
-      if (!isFutureIso(editDueAtIso)) {
-        setEditError('Thời điểm nhắc hẹn phải ở tương lai.')
-        return
-      }
+      resolvedRemindAtIso = resolved.remindAtIso
     }
 
     setEditError(null)
@@ -270,11 +367,11 @@ export function TasksDrawer({
       for (const rem of activeScheduled) {
         await remindersState.cancelReminder(rem.id)
       }
-    } else if (editDueAtIso) {
+    } else if (resolvedRemindAtIso) {
       const unchanged =
         activeScheduled.length === 1 &&
         activeScheduled[0].text === trimmed &&
-        activeScheduled[0].remindAt === editDueAtIso &&
+        activeScheduled[0].remindAt === resolvedRemindAtIso &&
         activeScheduled[0].recurrence === editRecurrence
 
       if (!unchanged) {
@@ -283,7 +380,7 @@ export function TasksDrawer({
         }
         const remOk = await remindersState.createReminder({
           text: trimmed,
-          remindAt: editDueAtIso,
+          remindAt: resolvedRemindAtIso,
           taskId,
           recurrence: editRecurrence
         })
@@ -471,6 +568,23 @@ export function TasksDrawer({
                 <span>Thêm</span>
               </button>
             </div>
+
+            {enableReminder && (
+              <ReminderTimingPanel
+                preset={reminderPreset}
+                dueAtIso={dueAtIso}
+                customRemindAtIso={customRemindAtIso}
+                nowMs={nowMs}
+                onPresetChange={(nextPreset) => {
+                  setReminderPreset(nextPreset)
+                  if (formError) setFormError(null)
+                }}
+                onCustomChange={(nextCustomIso) => {
+                  setCustomRemindAtIso(nextCustomIso)
+                  if (formError) setFormError(null)
+                }}
+              />
+            )}
 
             {(formError || tasksState.error || remindersState.error) && (
               <p className="inline-form-error" role="alert">
@@ -686,6 +800,23 @@ export function TasksDrawer({
                               </button>
                             </div>
                           </div>
+                          {editEnableReminder && (
+                            <ReminderTimingPanel
+                              preset={editReminderPreset}
+                              dueAtIso={editDueAtIso}
+                              customRemindAtIso={editCustomRemindAtIso}
+                              nowMs={nowMs}
+                              compact={true}
+                              onPresetChange={(nextPreset) => {
+                                setEditReminderPreset(nextPreset)
+                                if (editError) setEditError(null)
+                              }}
+                              onCustomChange={(nextCustomIso) => {
+                                setEditCustomRemindAtIso(nextCustomIso)
+                                if (editError) setEditError(null)
+                              }}
+                            />
+                          )}
                           {editError && (
                             <p className="inline-form-error" role="alert">
                               {editError}
@@ -737,6 +868,30 @@ export function TasksDrawer({
                               {task.recurrence !== 'none' && (
                                 <span className="recurrence-badge">
                                   ↻ {RECURRENCE_LABELS[task.recurrence]}
+                                </span>
+                              )}
+                              {linkedReminder && linkedReminder.state === 'scheduled' && (
+                                <span
+                                  className="reminder-scheduled-badge"
+                                  title={`Nhắc lúc ${formatDateTimeShort(linkedReminder.remindAt)}`}
+                                >
+                                  <svg
+                                    viewBox="0 0 24 24"
+                                    width="11"
+                                    height="11"
+                                    fill="none"
+                                    stroke="currentColor"
+                                    strokeWidth="2.2"
+                                    strokeLinecap="round"
+                                    strokeLinejoin="round"
+                                    aria-hidden="true"
+                                  >
+                                    <path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9" />
+                                    <path d="M13.73 21a2 2 0 0 1-3.46 0" />
+                                  </svg>
+                                  <span>
+                                    {formatReminderOffsetBadge(task.dueAt, linkedReminder.remindAt)}
+                                  </span>
                                 </span>
                               )}
                               {linkedReminder &&

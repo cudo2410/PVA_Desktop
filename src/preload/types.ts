@@ -1,6 +1,18 @@
 import type { CreateTaskInput, Task, TaskListOptions, UpdateTaskInput } from '../core/models/Task'
 import type { CreateReminderInput, Reminder, ReminderStateFilter } from '../core/models/Reminder'
 import type { NotificationPayload } from '../core/ports/Notifier'
+import type {
+  AppSettings,
+  ModelOptionItem,
+  UpdateAppSettingsInput
+} from '../core/models/AppSettings'
+import type { ProfileItem, UpsertProfileItemInput } from '../core/models/ProfileItem'
+import type { UpsertAllowlistEntryInput } from '../core/models/Allowlist'
+import type {
+  AllowlistEntryWithStatus,
+  PermissionOpenResult
+} from '../core/services/PermissionGuard'
+import type { PendingOpenConfirmation } from '../core/services/ChatService'
 
 export type StandardErrorCode =
   'MODEL_UNAVAILABLE' | 'MODEL_TIMEOUT' | 'MODEL_BAD_RESPONSE' | 'DB_UNAVAILABLE'
@@ -108,6 +120,56 @@ export interface MiniWidgetBounds {
   height: number
 }
 
+export interface SettingsResponse {
+  success: boolean
+  settings?: AppSettings
+  code?: string
+  error?: string
+}
+
+export interface ModelListResponse {
+  success: boolean
+  models?: ModelOptionItem[]
+  code?: string
+  error?: string
+}
+
+export interface ProfileListResponse {
+  success: boolean
+  items?: ProfileItem[]
+  code?: string
+  error?: string
+}
+
+export interface ProfileActionResponse {
+  success: boolean
+  item?: ProfileItem
+  clearedCount?: number
+  code?: string
+  error?: string
+}
+
+export interface AllowlistListResponse {
+  success: boolean
+  entries?: AllowlistEntryWithStatus[]
+  code?: string
+  error?: string
+}
+
+export interface AllowlistEntryResponse {
+  success: boolean
+  entry?: AllowlistEntryWithStatus
+  code?: string
+  error?: string
+}
+
+export interface PermissionOpenResponse {
+  success: boolean
+  result?: PermissionOpenResult
+  code?: string
+  error?: string
+}
+
 export interface PvaApi {
   chat: {
     send(content: string): Promise<ChatSendResponse>
@@ -146,6 +208,31 @@ export interface PvaApi {
     openFromToast(openTasksDrawer?: boolean): void
     notifyOverlayEmpty(): void
     setOverlayMouseIgnore(ignore: boolean): void
+  }
+  settings: {
+    get(): Promise<SettingsResponse>
+    update(input: UpdateAppSettingsInput): Promise<SettingsResponse>
+    reset(): Promise<SettingsResponse>
+    listModels(): Promise<ModelListResponse>
+    onUpdated(callback: (settings: AppSettings) => void): () => void
+  }
+  profile: {
+    list(): Promise<ProfileListResponse>
+    upsert(input: UpsertProfileItemInput): Promise<ProfileActionResponse>
+    toggle(id: number, enabled?: boolean): Promise<ProfileActionResponse>
+    delete(id: number): Promise<ProfileActionResponse>
+    clear(): Promise<ProfileActionResponse>
+    onUpdated(callback: () => void): () => void
+  }
+  permissions: {
+    listAllowlist(): Promise<AllowlistListResponse>
+    upsertAllowlist(input: UpsertAllowlistEntryInput): Promise<AllowlistEntryResponse>
+    deleteAllowlist(id: string): Promise<{ success: boolean; code?: string; error?: string }>
+    resetConfirmations(): Promise<{ success: boolean; code?: string; error?: string }>
+    requestOpen(targetQuery: string): Promise<PermissionOpenResponse>
+    confirmOpen(entryId: string, remember?: boolean): Promise<PermissionOpenResponse>
+    onConfirmRequest(callback: (payload: PendingOpenConfirmation) => void): () => void
+    onUpdated(callback: () => void): () => void
   }
   window: {
     restoreFromMini(): void

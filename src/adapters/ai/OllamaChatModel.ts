@@ -93,7 +93,7 @@ async function* filterThinkStream(source: AsyncIterable<string>): AsyncIterable<
 
 export class OllamaChatModel implements ChatModel {
   private readonly baseUrl: string
-  private readonly model: string
+  private model: string
   private readonly timeoutMs: number
   private readonly defaultTemperature: number
   private readonly numGpu: number
@@ -107,6 +107,36 @@ export class OllamaChatModel implements ChatModel {
     this.numGpu =
       config?.numGpu ?? (process.env.OLLAMA_NUM_GPU ? parseInt(process.env.OLLAMA_NUM_GPU, 10) : 0)
     this.processManager = config?.processManager ?? new OllamaProcessManager(this.baseUrl)
+  }
+
+  getModel(): string {
+    return this.model
+  }
+
+  setModel(model: string): void {
+    const trimmed = (model || '').trim()
+    if (trimmed) {
+      this.model = trimmed
+    }
+  }
+
+  async listModels(): Promise<string[]> {
+    try {
+      const targetUrl = this.baseUrl.replace('localhost', '127.0.0.1')
+      const tagsRes = await fetch(`${targetUrl}/api/tags`, {
+        method: 'GET',
+        signal: AbortSignal.timeout(4000)
+      })
+      if (!tagsRes.ok) {
+        return []
+      }
+      const tagsData = (await tagsRes.json()) as { models?: Array<{ name?: string }> }
+      return (tagsData.models || [])
+        .map((m) => (typeof m.name === 'string' ? m.name.trim() : ''))
+        .filter(Boolean)
+    } catch {
+      return []
+    }
   }
 
   /**

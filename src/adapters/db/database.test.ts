@@ -210,4 +210,32 @@ describe('SQLite Embedded Database Adapter & Migrator', () => {
     }
     expect(countAfter.count).toBe(countBefore.count)
   })
+
+  it('10. Migration 003 mở rộng profile_items giữ nguyên dữ liệu cũ và áp ràng buộc mới', async () => {
+    await runMigrations(db, migrationsDir)
+
+    const columns = db.prepare('PRAGMA table_info(profile_items)').all() as Array<{ name: string }>
+    const colNames = columns.map((c) => c.name)
+    expect(colNames).toContain('source')
+    expect(colNames).toContain('category')
+    expect(colNames).toContain('created_at')
+    expect(colNames).toContain('updated_at')
+
+    // CHECK constraint trên source & category
+    expect(() => {
+      db.prepare("INSERT INTO profile_items (key, value, source) VALUES ('k1', 'v1', 'hack')").run()
+    }).toThrow()
+    expect(() => {
+      db.prepare(
+        "INSERT INTO profile_items (key, value, category) VALUES ('k2', 'v2', 'unknown')"
+      ).run()
+    }).toThrow()
+
+    const inserted = db
+      .prepare(
+        "INSERT INTO profile_items (key, value, source, category) VALUES ('Tên', 'An', 'user', 'fact')"
+      )
+      .run()
+    expect(Number(inserted.lastInsertRowid)).toBeGreaterThan(0)
+  })
 })

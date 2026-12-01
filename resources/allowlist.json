@@ -1,0 +1,74 @@
+[
+  {
+    "id": "google",
+    "name": "Google",
+    "kind": "url",
+    "target": "https://www.google.com",
+    "aliases": ["google", "google.com", "gg"],
+    "enabled": true
+  },
+  {
+    "id": "youtube",
+    "name": "YouTube",
+    "kind": "url",
+    "target": "https://www.youtube.com",
+    "aliases": ["youtube", "youtube.com", "yt"],
+    "enabled": true
+  },
+  {
+    "id": "github",
+    "name": "GitHub",
+    "kind": "url",
+    "target": "https://github.com",
+    "aliases": ["github", "github.com"],
+    "enabled": true
+  },
+  {
+    "id": "gmail",
+    "name": "Gmail",
+    "kind": "url",
+    "target": "https://mail.google.com",
+    "aliases": ["gmail", "mail.google.com", "hộp thư"],
+    "enabled": true
+  },
+  {
+    "id": "wikipedia",
+    "name": "Wikipedia Tiếng Việt",
+    "kind": "url",
+    "target": "https://vi.wikipedia.org",
+    "aliases": ["wikipedia", "wiki"],
+    "enabled": true
+  },
+  {
+    "id": "notepad",
+    "name": "Notepad",
+    "kind": "app",
+    "target": "notepad.exe",
+    "aliases": ["notepad", "sổ tay"],
+    "enabled": true
+  },
+  {
+    "id": "calculator",
+    "name": "Calculator",
+    "kind": "app",
+    "target": "calc.exe",
+    "aliases": ["calculator", "calc", "máy tính bỏ túi"],
+    "enabled": true
+  },
+  {
+    "id": "explorer",
+    "name": "File Explorer",
+    "kind": "app",
+    "target": "explorer.exe",
+    "aliases": ["explorer", "file explorer", "quản lý tệp"],
+    "enabled": true
+  },
+  {
+    "id": "mspaint",
+    "name": "Paint",
+    "kind": "app",
+    "target": "mspaint.exe",
+    "aliases": ["paint", "mspaint"],
+    "enabled": true
+  }
+]
